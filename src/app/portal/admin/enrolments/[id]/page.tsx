@@ -29,6 +29,9 @@ export default async function EnrolmentDetailPage({ params }: { params: Promise<
   const supabase = await createClient();
   const { data: a } = await supabase.from("enrolment_applications").select("*").eq("id", id).maybeSingle<Application>();
   if (!a) notFound();
+  const { data: siblings } = a.group_ref
+    ? await supabase.from("enrolment_applications").select("id, player_name").eq("group_ref", a.group_ref).neq("id", a.id).returns<{ id: string; player_name: string }[]>()
+    : { data: [] as { id: string; player_name: string }[] };
 
   // Short-lived links to the private receipt files.
   const files = await Promise.all(
@@ -51,7 +54,14 @@ export default async function EnrolmentDetailPage({ params }: { params: Promise<
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusClass(a.status)}`}>{STATUS_LABELS[a.status]}</span>
         </div>
         <p className="mt-1 text-zinc-400">
-          <span className="font-mono">{a.reference}</span> · {a.term} · received{" "}
+          <span className="font-mono">{a.reference}</span>
+          {a.group_ref && a.group_ref !== a.reference && (
+            <>
+              {" "}
+              · family ref <span className="font-mono">{a.group_ref}</span>
+            </>
+          )}{" "}
+          · {a.term} · received{" "}
           {new Date(a.created_at).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Brisbane" })}
         </p>
       </div>
@@ -72,6 +82,18 @@ export default async function EnrolmentDetailPage({ params }: { params: Promise<
               </Row>
               {a.program === "advanced" && <Row label="Invited by a coach">{a.invited_by_coach ? "Yes" : "No"}</Row>}
               <Row label="Sibling">{siblingOptions.find((s) => s.value === a.sibling_order)?.label}</Row>
+              {!!siblings?.length && (
+                <Row label="Enrolled together with">
+                  {siblings.map((s, i) => (
+                    <span key={s.id}>
+                      {i > 0 && ", "}
+                      <Link href={`/portal/admin/enrolments/${s.id}`} className="text-brand-300 hover:text-white">
+                        {s.player_name}
+                      </Link>
+                    </span>
+                  ))}
+                </Row>
+              )}
             </dl>
           </section>
 

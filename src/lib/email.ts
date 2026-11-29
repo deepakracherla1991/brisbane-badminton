@@ -133,15 +133,15 @@ export async function sendEnrolmentStatus(e: {
 
 /** Enrolment form: confirmation to the parent, and a notice to the academy inbox. */
 export async function sendEnrolmentReceived(e: {
+  /** Group reference shared by all children enrolled together. */
   reference: string;
   parentEmail: string;
   parentName: string;
-  playerName: string;
+  players: { name: string; totalCents: number | null; discountCents: number }[];
   program: string;
   plan: string;
   sessions: string[];
   totalCents: number | null;
-  discountCents: number;
   paymentMethod: string;
   /** Card payment already confirmed by Square. */
   paid?: boolean;
@@ -149,20 +149,25 @@ export async function sendEnrolmentReceived(e: {
 }) {
   const method = e.paid ? "Paid by card ✓" : (paymentMethods.find((m) => m.id === e.paymentMethod)?.label ?? e.paymentMethod);
   const total = e.totalCents == null ? "To be confirmed by our team" : money(e.totalCents);
+  const names = e.players.map((p) => p.name);
+  const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  const playerLines = e.players
+    .map((p) => `${escape(p.name)}: ${p.totalCents == null ? "TBC" : money(p.totalCents)}${p.discountCents ? ` (family discount −${money(p.discountCents)})` : ""}`)
+    .join("<br>");
   const details = [
     `<strong>Reference:</strong> ${escape(e.reference)}`,
-    `<strong>Player:</strong> ${escape(e.playerName)}`,
+    `<strong>${e.players.length > 1 ? "Players" : "Player"}:</strong><br>${playerLines}`,
     `<strong>Program:</strong> ${escape(e.program)}${e.plan ? ` · ${escape(e.plan)}` : ""}`,
     `<strong>Preferred sessions:</strong><br>${e.sessions.map(escape).join("<br>")}`,
-    `<strong>Total:</strong> ${escape(total)}${e.discountCents ? ` (family discount ${money(e.discountCents)} applied)` : ""}`,
+    `<strong>Total:</strong> ${escape(total)}`,
     `<strong>Payment method:</strong> ${escape(method)}`,
   ].join("<br>");
 
   await send(
     e.parentEmail,
-    `Enrolment received: ${e.playerName} – ${enrolmentTerm.name} (${e.reference})`,
+    `Enrolment received: ${who} – ${enrolmentTerm.name} (${e.reference})`,
     layout("We've received your enrolment", [
-      `Hi ${escape(e.parentName.split(" ")[0] || "there")}, thanks for enrolling ${escape(e.playerName)} in ${escape(enrolmentTerm.name)} group training.`,
+      `Hi ${escape(e.parentName.split(" ")[0] || "there")}, thanks for enrolling ${escape(who)} in ${escape(enrolmentTerm.name)} group training.`,
       details,
       e.paid
         ? "We've received your payment. Our team will confirm the final session placement by email. Preferred sessions are subject to availability."
@@ -174,7 +179,7 @@ export async function sendEnrolmentReceived(e: {
   const notify = process.env.ACADEMY_NOTIFY_EMAIL ?? site.contact.email;
   await send(
     notify,
-    `New enrolment${e.paid ? " (paid by card)" : ""}: ${e.playerName} – ${e.plan || e.program} (${e.reference})`,
+    `New enrolment${e.paid ? " (paid by card)" : ""}: ${who} – ${e.plan || e.program} (${e.reference})`,
     layout("New academy enrolment", [`Parent: ${escape(e.parentName)} &lt;${escape(e.parentEmail)}&gt;`, details], {
       label: "Review in admin",
       url: `${e.origin}/portal/admin/enrolments`,

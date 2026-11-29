@@ -54,5 +54,7 @@ export function ageFromDob(dob: string | null) {
 
 /** Only allow redirects to paths inside the portal. */
 export function safeNext(next: unknown, fallback = "/portal") {
-  return typeof next === "string" && next.startsWith("/portal") && !next.startsWith("//") ? next : fallback;
+  return typeof next === "string" && (next.startsWith("/portal") || next.startsWith("/academy/enrol")) && !next.startsWith("//") && !next.includes("\\")
+    ? next
+    : fallback;
 }

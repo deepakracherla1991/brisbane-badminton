@@ -70,20 +70,24 @@ Every website update is in the app straight away.
 
 ## Academy enrolment form (`/academy/enrol`)
 
-Replaces the Google Form and Google Sheet for term group-training enrolments. Every "Enrol now" button on the site opens it, and no account is needed. It has four steps:
+Replaces the Google Form and Google Sheet for term group-training enrolments. Every "Enrol now" button on the site opens it.
 
-1. **Program**: dropdowns for Program (Kids Group Training / Advanced Squad / Trial Lesson) and Training plan, preferred sessions (full classes can't be picked; the plan sets the minimum number of sessions a week), and the family (sibling) discount.
-2. **Player**: name, date of birth (age is calculated), gender, playing level, experience, medical notes, and how they heard about us.
-3. **Parent / guardian**: name, mobile, email, emergency contact and suburb. Pre-filled for signed-in portal users.
-4. **Payment**: the total (worked out on the server), payment method (bank transfer / PlayOn / both), bank details with copy buttons and the payment reference, PlayOn voucher number, receipt upload (photos or PDF, up to 5 files of 10 MB each, stored privately), and agreement to the important notes.
+**Members only.** Visitors who aren't signed in see "Sign in to enrol", with Sign in / Create an account buttons that bring them back to the form afterwards. Signed-in parents get four steps:
 
-After submitting, the parent gets a reference such as `BB-T4-K7Q2M` and an email copy, and the academy inbox gets a notification (`ACADEMY_NOTIFY_EMAIL`, default `admin@badmintonbrisbane.com.au`). Drafts are saved in the browser, so parents can come back to finish. "Enrol a sibling" starts a new form with the parent details and the next sibling discount already filled in.
+1. **Program**: dropdowns for Program (Kids Group Training / Advanced Squad / Trial Lesson) and Training plan, and preferred sessions (full classes can't be picked; the plan sets the minimum number of sessions a week).
+2. **Players**: tick which of the family's saved children to enrol (any number, up to 6 at once), or **Add a child** on the spot. For each child: date of birth, gender, playing level, experience and medical notes. These are pre-filled from last time and saved again. Children who already have an enrolment this term are flagged.
+3. **Parent / guardian**: name, mobile, emergency contact and suburb, pre-filled from the account and saved for next time. The email is the account email.
+4. **Payment**: one total for the family (worked out on the server), payment method (card via Square / bank transfer / PlayOn / both), bank details with a reference covering all the children, PlayOn voucher number, receipt upload (photos or PDF, up to 5 files of 10 MB each, stored privately), and agreement to the important notes.
+
+**Family discount** is applied automatically. Children already enrolled this term count first, so the next child gets the 2nd-child discount ($25 off) and further children the 3rd-child discount ($50 off), on plans that allow it.
+
+Each child becomes their own enrolment record. Children enrolled together share a **family reference** (e.g. `BB-T4-K7Q2M`), one card payment, one receipt upload and one confirmation email. The academy inbox gets a notification (`ACADEMY_NOTIFY_EMAIL`, default `admin@badmintonbrisbane.com.au`). Drafts are saved in the browser, so parents can come back to finish.
 
 **Staff** see submissions under **Portal → Enrolments**: filter by status and term, search, view details and receipts, set the enrolment status (New / Confirmed / Waitlisted / Declined / Cancelled) and payment status, add staff notes, optionally email the parent, and **Export CSV** for Excel or Google Sheets.
 
 **Each term**, edit `src/content/enrolment.ts`: term name and dates, sessions (and whether each is open, limited or full), plans and prices, discounts, bank details and important notes. Set `enrolmentTerm.open = false` to close enrolments.
 
-**Setup:** run `supabase/migrations/0002_enrolment_form.sql` in the Supabase SQL editor (after `0001`). It creates the `enrolment_applications` table and the private `enrolment-uploads` storage bucket with their access rules.
+**Setup:** in the Supabase SQL editor, run `supabase/migrations/0002_enrolment_form.sql`, `0003_square_payments.sql` and `0004_members_only_enrolment.sql`, in that order. Together they create the `enrolment_applications` table and the private `enrolment-uploads` storage bucket. They also restrict enrolment to signed-in members (for their own children only) and add the saved parent and child details.
 
 ### Card payments with Square
 

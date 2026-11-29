@@ -33,6 +33,8 @@ export type Application = {
   status: ApplicationStatus;
   payment_status: ApplicationPayment;
   admin_notes: string | null;
+  student_id?: string | null;
+  group_ref?: string | null;
   square_order_id?: string | null;
   square_payment_id?: string | null;
   paid_at?: string | null;

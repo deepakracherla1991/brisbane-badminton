@@ -28,7 +28,7 @@ export default async function EnrolmentsAdminPage({ searchParams }: { searchPara
   if (term !== "all") query = query.eq("term", term);
   if (filter.statuses) query = query.in("status", filter.statuses);
   const search = q.trim().replace(/[%,()]/g, " ").slice(0, 60);
-  if (search) query = query.or(`player_name.ilike.%${search}%,parent_name.ilike.%${search}%,email.ilike.%${search}%,reference.ilike.%${search}%`);
+  if (search) query = query.or(`player_name.ilike.%${search}%,parent_name.ilike.%${search}%,email.ilike.%${search}%,reference.ilike.%${search}%,group_ref.ilike.%${search}%`);
   const { data, error } = await query.returns<Application[]>();
   const rows = data ?? [];
 

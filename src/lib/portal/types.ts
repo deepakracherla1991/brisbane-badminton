@@ -9,6 +9,8 @@ export type Profile = {
   phone: string | null;
   role: Role;
   created_at: string;
+  emergency_contact?: string | null;
+  suburb?: string | null;
 };
 
 export type Student = {
@@ -18,6 +20,10 @@ export type Student = {
   date_of_birth: string | null;
   notes: string | null;
   created_at: string;
+  gender?: string | null;
+  level?: string | null;
+  experience?: string | null;
+  medical?: string | null;
 };
 
 export type Term = {
