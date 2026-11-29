@@ -1,17 +1,22 @@
 "use server";
 
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
-import { enrolmentTerm, plans, programs } from "@/content/enrolment";
-import { normalise, sessionLabel, validateAll, type EnrolmentInput, type Errors } from "@/lib/enrolment/validate";
+import { enrolmentTerm, plans, playerOptions, programs } from "@/content/enrolment";
+import { MAX_CHILDREN, ageOn, normaliseSelection, priceChildren, sessionLabel, validateAll, type EnrolmentInput, type Errors } from "@/lib/enrolment/validate";
+import { getFamily } from "@/lib/enrolment/family";
 import { sendEnrolmentReceived } from "@/lib/email";
 import { createCheckout, describeSquareError, isSquareConfigured } from "@/lib/square";
+import type { Student } from "@/lib/portal/types";
 
 export type SubmitResult =
   | { ok: true; reference: string; totalCents: number | null; checkoutUrl?: string }
   | { ok: false; error: string; errors?: Errors };
+
+export type AddChildResult = { ok: true; student: Student } | { ok: false; error: string };
 
 // Basic abuse protection: 8 submissions per IP per hour (per server instance).
 const hits = new Map<string, number[]>();
@@ -32,10 +37,35 @@ function makeReference() {
 
 const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
+/** Adds a child to the signed-in parent's family, straight from the enrolment form. */
+export async function addChild(input: { name: string; dob: string; gender: string }): Promise<AddChildResult> {
+  const profile = await getCurrentProfile();
+  if (!profile) return { ok: false, error: "Please sign in again." };
+  const name = clip(input.name, 120);
+  const dob = clip(input.dob, 10);
+  const gender = playerOptions.gender.includes(input.gender) ? input.gender : null;
+  if (!name) return { ok: false, error: "Enter the child's full name." };
+  const age = ageOn(dob);
+  if (age == null || age < 3 || age > 100) return { ok: false, error: "Enter a valid date of birth." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("students")
+    .insert({ owner_id: profile.id, full_name: name, date_of_birth: dob, gender })
+    .select("*")
+    .single<Student>();
+  if (error || !data) return { ok: false, error: "Couldn't add the child. Please try again." };
+  revalidatePath("/portal", "layout");
+  return { ok: true, student: data };
+}
+
 export async function submitEnrolment(raw: EnrolmentInput & { website?: string }): Promise<SubmitResult> {
   // Honeypot field: real people never fill it in.
   if (raw.website) return { ok: true, reference: "BB-OK", totalCents: null };
   if (!enrolmentTerm.open) return { ok: false, error: "Enrolments for this term are closed. Please contact us." };
+
+  const profile = await getCurrentProfile();
+  if (!profile) return { ok: false, error: "Please sign in to enrol." };
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0].trim() || "local";
@@ -46,20 +76,19 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
     planId: clip(raw.planId, 40),
     sessions: Array.isArray(raw.sessions) ? raw.sessions.map((s) => clip(s, 20)).slice(0, 12) : [],
     invitedByCoach: raw.invitedByCoach === "yes" || raw.invitedByCoach === "no" ? raw.invitedByCoach : "",
-    siblingOrder: Number(raw.siblingOrder) || 1,
-    player: {
-      name: clip(raw.player?.name, 120),
-      dob: clip(raw.player?.dob, 10),
-      gender: clip(raw.player?.gender, 40),
-      level: clip(raw.player?.level, 40),
-      experience: clip(raw.player?.experience, 60),
-      medical: clip(raw.player?.medical, 1000),
-      heardFrom: clip(raw.player?.heardFrom, 60),
-    },
+    children: (Array.isArray(raw.children) ? raw.children : []).slice(0, MAX_CHILDREN + 1).map((c) => ({
+      studentId: clip(c?.studentId, 40),
+      name: clip(c?.name, 120),
+      dob: clip(c?.dob, 10),
+      gender: clip(c?.gender, 40),
+      level: clip(c?.level, 40),
+      experience: clip(c?.experience, 60),
+      medical: clip(c?.medical, 1000),
+    })),
+    heardFrom: clip(raw.heardFrom, 60),
     parent: {
       name: clip(raw.parent?.name, 120),
       mobile: clip(raw.parent?.mobile, 30),
-      email: clip(raw.parent?.email, 254).toLowerCase(),
       emergency: clip(raw.parent?.emergency, 160),
       suburb: clip(raw.parent?.suburb, 80),
     },
@@ -71,33 +100,39 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
   };
 
   const errors = validateAll(v);
-  // Uploaded files must belong to this submission's upload folder.
-  if (!/^[a-z0-9-]{16,40}$/.test(v.uploadId) || v.files.some((f) => !f.startsWith(`applications/${v.uploadId}/`) || f.includes("..")))
+  if (v.files.length && (!/^[a-z0-9-]{16,40}$/.test(v.uploadId) || v.files.some((f) => !f.startsWith(`applications/${v.uploadId}/`) || f.includes(".."))))
     errors.files = "Please upload your receipt again.";
+
+  // Children must be this parent's own saved students.
+  const family = await getFamily(profile.id);
+  const own = new Map(family.students.map((s) => [s.id, s]));
+  if (v.children.some((c) => !own.has(c.studentId))) errors.children = "Please choose your children again.";
   if (Object.keys(errors).length) return { ok: false, error: "Please check the highlighted fields.", errors };
 
-  const { planId, sessions, price } = normalise(v);
-  if (v.program !== "trial" && !price) return { ok: false, error: "Please choose a training plan." };
+  const { planId, sessions } = normaliseSelection(v);
+  const existingSiblings = family.enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
+  const pricing = priceChildren(v.program, planId, v.children.length, existingSiblings);
+  if (!pricing) return { ok: false, error: "Please choose a training plan." };
 
-  const profile = await getCurrentProfile().catch(() => null);
   const supabase = await createClient();
-  const reference = makeReference();
   const origin = await getOrigin();
+  const groupRef = makeReference();
+  const planName = plans.find((p) => p.id === planId)?.name ?? (v.program === "trial" ? "Trial lesson" : "Group training");
+  const childNames = v.children.map((c) => own.get(c.studentId)!.full_name);
 
-  // Card: create the Square checkout page first, so the enrolment is saved with its Square order.
+  // Card: create one Square checkout page for the whole family first.
   let checkout: { url: string; orderId: string } | null = null;
   if (v.paymentMethod === "card") {
     if (!isSquareConfigured) return { ok: false, error: "Card payments aren't available right now. Please choose another payment method." };
-    if (!price?.total) return { ok: false, error: "Card payment isn't available for this option. Please choose another payment method." };
-    const planName = plans.find((p) => p.id === planId)?.name ?? "Group training";
+    if (!pricing.total) return { ok: false, error: "Card payment isn't available for this option. Please choose another payment method." };
     try {
       checkout = await createCheckout({
-        reference,
-        name: `${enrolmentTerm.name} – ${planName} – ${v.player.name}`,
-        amountCents: price.total,
-        buyerEmail: v.parent.email,
-        redirectUrl: `${origin}/academy/enrol/complete?ref=${reference}`,
-        note: `${reference} · ${v.player.name} · ${planName}`,
+        reference: groupRef,
+        name: `${enrolmentTerm.name} – ${planName} – ${childNames.join(", ")}`,
+        amountCents: pricing.total,
+        buyerEmail: profile.email,
+        redirectUrl: `${origin}/academy/enrol/complete?ref=${groupRef}`,
+        note: `${groupRef} · ${childNames.join(", ")} · ${planName}`,
       });
     } catch (e) {
       console.error("[enrol] Square checkout failed:", describeSquareError(e));
@@ -105,56 +140,76 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
     }
   }
 
-  const { error } = await supabase.from("enrolment_applications").insert({
-    square_order_id: checkout?.orderId ?? null,
-    reference,
-    user_id: profile?.id ?? null,
-    term: enrolmentTerm.name,
-    program: v.program,
-    plan: planId,
-    sessions,
-    invited_by_coach: v.program === "advanced" ? v.invitedByCoach === "yes" : null,
-    player_name: v.player.name,
-    date_of_birth: v.player.dob,
-    gender: v.player.gender || null,
-    level: v.player.level,
-    experience: v.player.experience,
-    medical: v.player.medical,
-    heard_from: v.player.heardFrom || null,
-    parent_name: v.parent.name,
-    mobile: v.parent.mobile,
-    email: v.parent.email,
-    emergency_contact: v.parent.emergency,
-    suburb: v.parent.suburb,
-    sibling_order: v.siblingOrder,
-    price_cents: price?.base ?? null,
-    discount_cents: price?.discount ?? 0,
-    total_cents: price?.total ?? null,
-    payment_method: v.paymentMethod,
-    playon_voucher: v.voucher || null,
-    files: v.files,
+  // Remember details for next time (parent profile and each child).
+  await supabase
+    .from("profiles")
+    .update({ full_name: v.parent.name, phone: v.parent.mobile, emergency_contact: v.parent.emergency, suburb: v.parent.suburb })
+    .eq("id", profile.id);
+  await Promise.all(
+    v.children.map((c) =>
+      supabase
+        .from("students")
+        .update({ date_of_birth: c.dob, gender: c.gender || null, level: c.level, experience: c.experience, medical: c.medical })
+        .eq("id", c.studentId),
+    ),
+  );
+
+  const rows = v.children.map((c, i) => {
+    const price = pricing.rows[i];
+    return {
+      reference: makeReference(),
+      group_ref: groupRef,
+      user_id: profile.id,
+      student_id: c.studentId,
+      term: enrolmentTerm.name,
+      program: v.program,
+      plan: planId,
+      sessions,
+      invited_by_coach: v.program === "advanced" ? v.invitedByCoach === "yes" : null,
+      player_name: childNames[i],
+      date_of_birth: c.dob,
+      gender: c.gender || null,
+      level: c.level,
+      experience: c.experience,
+      medical: c.medical,
+      heard_from: v.heardFrom || null,
+      parent_name: v.parent.name,
+      mobile: v.parent.mobile,
+      email: profile.email,
+      emergency_contact: v.parent.emergency,
+      suburb: v.parent.suburb,
+      sibling_order: price.siblingOrder,
+      price_cents: price.base,
+      discount_cents: price.discount,
+      total_cents: price.total,
+      payment_method: v.paymentMethod,
+      playon_voucher: v.voucher || null,
+      files: checkout ? [] : v.files,
+      square_order_id: checkout?.orderId ?? null,
+    };
   });
+  const { error } = await supabase.from("enrolment_applications").insert(rows);
   if (error) {
     console.error("[enrol] insert failed:", error.message);
     return { ok: false, error: "We couldn't save your enrolment. Please try again, or email us." };
   }
+  revalidatePath("/portal", "layout");
 
   // Card: emails are sent once Square confirms the payment (see lib/enrolment/payments.ts).
-  if (checkout) return { ok: true, reference, totalCents: price?.total ?? null, checkoutUrl: checkout.url };
+  if (checkout) return { ok: true, reference: groupRef, totalCents: pricing.total, checkoutUrl: checkout.url };
 
   await sendEnrolmentReceived({
-    reference,
-    parentEmail: v.parent.email,
+    reference: groupRef,
+    parentEmail: profile.email,
     parentName: v.parent.name,
-    playerName: v.player.name,
+    players: rows.map((r) => ({ name: r.player_name, totalCents: r.total_cents, discountCents: r.discount_cents })),
     program: programs.find((p) => p.id === v.program)?.name ?? v.program,
-    plan: plans.find((p) => p.id === planId)?.name ?? (v.program === "trial" ? "Trial lesson" : ""),
+    plan: planId ? planName : v.program === "trial" ? "Trial lesson" : "",
     sessions: sessions.map(sessionLabel),
-    totalCents: price?.total ?? null,
-    discountCents: price?.discount ?? 0,
+    totalCents: pricing.total,
     paymentMethod: v.paymentMethod,
     origin,
   });
 
-  return { ok: true, reference, totalCents: price?.total ?? null };
+  return { ok: true, reference: groupRef, totalCents: pricing.total };
 }

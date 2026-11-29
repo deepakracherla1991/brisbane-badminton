@@ -15,7 +15,10 @@ export default async function EnrolCompletePage({ searchParams }: { searchParams
   const { ref = "" } = await searchParams;
   const reference = /^BB-[A-Z0-9]{2,6}-[A-Z0-9]{5}$/.test(ref) ? ref : "";
   const result = reference && isAdminClientConfigured ? await confirmCardPayment({ reference }, await getOrigin()) : { state: "not-found" as const };
-  const app = "app" in result ? result.app : undefined;
+  const apps = "apps" in result ? result.apps : [];
+  const app = apps[0];
+  const paidTotal = apps.reduce((sum, a) => sum + (a.total_cents ?? 0), 0);
+  const names = apps.map((a) => a.player_name).join(", ");
   const paid = result.state === "paid";
 
   return (
@@ -26,7 +29,7 @@ export default async function EnrolCompletePage({ searchParams }: { searchParams
             <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" aria-hidden="true" />
             <h1 className="mt-4 text-3xl font-bold">Payment received, you&apos;re enrolled!</h1>
             <p className="mt-2 text-zinc-300">
-              Thanks{app ? `, ${app.parent_name.split(" ")[0]}` : ""}! We&apos;ve received {money(app?.total_cents)} for {app?.player_name}. A confirmation is on its
+              Thanks{app ? `, ${app.parent_name.split(" ")[0]}` : ""}! We&apos;ve received {money(paidTotal)} for {names}. A confirmation is on its
               way to {app?.email}. Our team will confirm the final session placement.
             </p>
           </>

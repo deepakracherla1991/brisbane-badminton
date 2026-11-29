@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { CalendarDays, MapPin, Mail, Phone } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Check, Lock, MapPin, Mail, Phone } from "lucide-react";
+import { getFamily } from "@/lib/enrolment/family";
 import { EnrolmentForm } from "@/components/enrol/EnrolmentForm";
 import { PageHero } from "@/components/ui";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -22,7 +24,11 @@ const byDay = kidsSessions.reduce<Record<string, string[]>>((acc, s) => {
 
 export default async function EnrolPage() {
   const profile = isSupabaseConfigured ? await getCurrentProfile().catch(() => null) : null;
-  const prefill = profile ? { name: profile.full_name, email: profile.email, phone: profile.phone ?? "" } : undefined;
+  const family = profile ? await getFamily(profile.id) : null;
+  const member = profile
+    ? { name: profile.full_name, email: profile.email, phone: profile.phone ?? "", emergency: profile.emergency_contact ?? "", suburb: profile.suburb ?? "" }
+    : null;
+  const next = encodeURIComponent("/academy/enrol");
 
   return (
     <>
@@ -83,8 +89,37 @@ export default async function EnrolPage() {
 
           {/* Form */}
           <div id="form" className="scroll-mt-24">
-            {isSupabaseConfigured ? (
-              <EnrolmentForm prefill={prefill} cardEnabled={isSquareConfigured && isAdminClientConfigured} />
+            {isSupabaseConfigured && member && family ? (
+              <EnrolmentForm
+                member={member}
+                students={family.students}
+                enrolledThisTerm={family.enrolledThisTerm}
+                cardEnabled={isSquareConfigured && isAdminClientConfigured}
+              />
+            ) : isSupabaseConfigured ? (
+              <div className="card mx-auto max-w-2xl p-6 text-center sm:p-10">
+                <Lock className="mx-auto h-10 w-10 text-brand-300" aria-hidden="true" />
+                <h2 className="mt-4 text-3xl font-bold">Sign in to enrol</h2>
+                <p className="mx-auto mt-3 max-w-lg text-zinc-300">
+                  Academy enrolment is for members. Sign in or create a free account. Your details and your children are saved, so you can enrol the whole family
+                  in a few taps, this term and next.
+                </p>
+                <ul className="mx-auto mt-6 grid max-w-lg gap-2 text-left text-sm text-zinc-300 sm:grid-cols-3">
+                  {["Enrol several children at once", "Sibling discounts applied automatically", "Track enrolments and payments"].map((t) => (
+                    <li key={t} className="flex gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" /> {t}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-8 flex flex-wrap justify-center gap-3">
+                  <Link href={`/portal/login?next=${next}`} className="rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
+                    Sign in
+                  </Link>
+                  <Link href={`/portal/register?next=${next}`} className="rounded-full border border-white/25 px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-white/5">
+                    Create an account
+                  </Link>
+                </div>
+              </div>
             ) : (
               <div className="card p-8 text-center">
                 <h2 className="text-2xl font-bold">Online enrolment is being set up</h2>

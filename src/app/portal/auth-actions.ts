@@ -39,7 +39,7 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
     password,
     options: {
       data: { full_name: fullName.slice(0, 120), phone: phone.slice(0, 30) },
-      emailRedirectTo: `${origin}/portal/auth/confirm?next=/portal`,
+      emailRedirectTo: `${origin}/portal/auth/confirm?next=${encodeURIComponent(safeNext(fd.get("next")))}`,
     },
   });
   if (error) return authError(error);
@@ -47,7 +47,7 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   // Email confirmation turned off in Supabase: the user is signed in straight away.
   if (data.session) {
     revalidatePath("/portal", "layout");
-    redirect("/portal");
+    redirect(safeNext(fd.get("next")));
   }
   return { success: `Almost done! We've sent a confirmation link to ${email}. Click it to activate your account.` };
 }

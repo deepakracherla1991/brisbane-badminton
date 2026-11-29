@@ -6,12 +6,15 @@ import { AuthOptions } from "@/components/portal/AuthOptions";
 import { isGoogleAuthEnabled } from "@/lib/supabase/config";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { getCurrentProfile } from "@/lib/portal/auth";
+import { safeNext } from "@/lib/portal/format";
 import { signUp } from "../auth-actions";
 
 export const metadata: Metadata = { title: "Create an account" };
 
-export default async function RegisterPage() {
-  if (await getCurrentProfile()) redirect("/portal");
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
+  const nextPath = safeNext(next);
+  if (await getCurrentProfile()) redirect(nextPath);
   return (
     <AuthCard
       title="Create an account"
@@ -19,14 +22,15 @@ export default async function RegisterPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/portal/login" className="text-brand-300 hover:text-white">
+          <Link href={`/portal/login${next ? `?next=${encodeURIComponent(nextPath)}` : ""}`} className="text-brand-300 hover:text-white">
             Sign in
           </Link>
         </>
       }
     >
-      <AuthOptions googleEnabled={isGoogleAuthEnabled} emailLabel="Sign up with email">
+      <AuthOptions googleEnabled={isGoogleAuthEnabled} emailLabel="Sign up with email" next={nextPath}>
       <ActionForm action={signUp} className="space-y-4" resetOnSuccess>
+        <input type="hidden" name="next" value={nextPath} />
         <label className={labelClass}>
           Your full name
           <input name="full_name" required maxLength={120} autoComplete="name" className={inputClass} />

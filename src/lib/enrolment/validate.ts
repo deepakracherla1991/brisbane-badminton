@@ -5,20 +5,30 @@ import {
   playerOptions,
   plans,
   priceFor,
-  siblingOptions,
   uploadLimits,
   type PaymentMethodId,
   type ProgramId,
 } from "@/content/enrolment";
+
+/** One child being enrolled. Name and date of birth come from the parent's saved students. */
+export type ChildInput = {
+  studentId: string;
+  name: string;
+  dob: string;
+  gender: string;
+  level: string;
+  experience: string;
+  medical: string;
+};
 
 export type EnrolmentInput = {
   program: ProgramId | "";
   planId: string;
   sessions: string[];
   invitedByCoach: "yes" | "no" | "";
-  siblingOrder: number;
-  player: { name: string; dob: string; gender: string; level: string; experience: string; medical: string; heardFrom: string };
-  parent: { name: string; mobile: string; email: string; emergency: string; suburb: string };
+  children: ChildInput[];
+  heardFrom: string;
+  parent: { name: string; mobile: string; emergency: string; suburb: string };
   paymentMethod: PaymentMethodId | "";
   voucher: string;
   uploadId: string;
@@ -31,9 +41,9 @@ export const emptyEnrolment: EnrolmentInput = {
   planId: "",
   sessions: [],
   invitedByCoach: "",
-  siblingOrder: 1,
-  player: { name: "", dob: "", gender: "", level: "", experience: "", medical: "", heardFrom: "" },
-  parent: { name: "", mobile: "", email: "", emergency: "", suburb: "" },
+  children: [],
+  heardFrom: "",
+  parent: { name: "", mobile: "", emergency: "", suburb: "" },
   paymentMethod: "",
   voucher: "",
   uploadId: "",
@@ -41,10 +51,11 @@ export const emptyEnrolment: EnrolmentInput = {
   agree: false,
 };
 
-export const STEPS = ["Program", "Player", "Parent / Guardian", "Payment"] as const;
+export const STEPS = ["Program", "Players", "Parent / Guardian", "Payment"] as const;
 export type Errors = Partial<Record<string, string>>;
 
-const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 254;
+export const MAX_CHILDREN = 6;
+
 const isPhone = (v: string) => /^\+?[\d\s()-]+$/.test(v) && (v.match(/\d/g)?.length ?? 0) >= 8 && (v.match(/\d/g)?.length ?? 0) <= 15;
 
 export function ageOn(dob: string, at = new Date()) {
@@ -58,7 +69,7 @@ export function ageOn(dob: string, at = new Date()) {
 /** Plans offered for a program. */
 export const plansFor = (program: ProgramId | "") => plans.filter((p) => program && p.programs.includes(program as ProgramId));
 
-/** Validates one step (0–3). Returns field errors keyed by field name. */
+/** Validates one step (0–3). Returns field errors keyed by field name (children use `children.<index>.<field>`). */
 export function validateStep(step: number, v: EnrolmentInput): Errors {
   const e: Errors = {};
   if (step === 0) {
@@ -77,24 +88,26 @@ export function validateStep(step: number, v: EnrolmentInput): Errors {
         e.sessions = "Choose one session for the trial lesson.";
     }
     if (v.program === "advanced" && !v.invitedByCoach) e.invitedByCoach = "Let us know whether a coach has invited you.";
-    if (!siblingOptions.some((s) => s.value === v.siblingOrder)) e.siblingOrder = "Choose an option.";
   }
   if (step === 1) {
-    const p = v.player;
-    if (!p.name.trim()) e["player.name"] = "Enter the player's full name.";
-    const age = ageOn(p.dob);
-    if (age == null || age < 3 || age > 100) e["player.dob"] = "Enter a valid date of birth.";
-    if (p.gender && !playerOptions.gender.includes(p.gender)) e["player.gender"] = "Choose an option.";
-    if (!playerOptions.level.includes(p.level)) e["player.level"] = "Choose the current playing level.";
-    if (!playerOptions.experience.includes(p.experience)) e["player.experience"] = "Choose previous experience.";
-    if (!p.medical.trim()) e["player.medical"] = 'Enter any medical conditions, injuries or allergies, or write "None".';
-    if (p.heardFrom && !playerOptions.heardFrom.includes(p.heardFrom)) e["player.heardFrom"] = "Choose an option.";
+    if (!v.children.length) e.children = "Choose at least one child to enrol, or add a new one.";
+    if (v.children.length > MAX_CHILDREN) e.children = `You can enrol up to ${MAX_CHILDREN} players at once.`;
+    if (new Set(v.children.map((c) => c.studentId)).size !== v.children.length) e.children = "Each child can only be added once.";
+    v.children.forEach((c, i) => {
+      const k = (f: string) => `children.${i}.${f}`;
+      const age = ageOn(c.dob);
+      if (age == null || age < 3 || age > 100) e[k("dob")] = "Enter a valid date of birth.";
+      if (c.gender && !playerOptions.gender.includes(c.gender)) e[k("gender")] = "Choose an option.";
+      if (!playerOptions.level.includes(c.level)) e[k("level")] = "Choose the current playing level.";
+      if (!playerOptions.experience.includes(c.experience)) e[k("experience")] = "Choose previous experience.";
+      if (!c.medical.trim()) e[k("medical")] = 'Enter any medical conditions, injuries or allergies, or write "None".';
+    });
+    if (v.heardFrom && !playerOptions.heardFrom.includes(v.heardFrom)) e.heardFrom = "Choose an option.";
   }
   if (step === 2) {
     const g = v.parent;
     if (!g.name.trim()) e["parent.name"] = "Enter the parent or guardian's full name.";
     if (!isPhone(g.mobile)) e["parent.mobile"] = "Enter a valid mobile number.";
-    if (!isEmail(g.email.trim())) e["parent.email"] = "Enter a valid email address.";
     if (!g.emergency.trim()) e["parent.emergency"] = "Enter an emergency contact name and number.";
     if (!g.suburb.trim()) e["parent.suburb"] = "Enter your suburb.";
   }
@@ -114,12 +127,28 @@ export function validateAll(v: EnrolmentInput): Errors {
   return Object.assign({}, ...STEPS.map((_, i) => validateStep(i, v)));
 }
 
-/** Normalised selection: plan and sessions forced to match the program. */
-export function normalise(v: EnrolmentInput) {
+/** Plan and sessions forced to match the program. */
+export function normaliseSelection(v: Pick<EnrolmentInput, "program" | "planId" | "sessions">) {
   const planId = v.program === "advanced" ? "advanced-squad" : v.program === "trial" ? null : v.planId;
   const sessions = v.program === "advanced" ? [advancedSession.id] : v.sessions;
-  const price = v.program ? priceFor(v.program, planId, v.siblingOrder) : null;
-  return { planId, sessions, price };
+  return { planId, sessions };
+}
+
+/**
+ * Price for each child. `existingSiblings` is how many of the family's children are already
+ * enrolled this term, so the family discount continues from there (2nd child, 3rd child…).
+ */
+export function priceChildren(program: ProgramId | "", planId: string | null, count: number, existingSiblings: number) {
+  if (!program) return null;
+  const rows = Array.from({ length: count }, (_, i) => {
+    const siblingOrder = Math.min(3, existingSiblings + i + 1);
+    const p = priceFor(program, planId, siblingOrder);
+    return p ? { siblingOrder, base: p.base, discount: p.discount, total: p.total } : null;
+  });
+  if (rows.some((r) => !r)) return null;
+  const list = rows as { siblingOrder: number; base: number | null; discount: number; total: number | null }[];
+  const total = list.some((r) => r.total == null) ? null : list.reduce((s, r) => s + (r.total ?? 0), 0);
+  return { rows: list, total, discount: list.reduce((s, r) => s + r.discount, 0) };
 }
 
 /** Human-readable session labels. */

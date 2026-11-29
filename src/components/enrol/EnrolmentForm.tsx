@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, Loader2, Lock, Upload, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, Loader2, Lock, Plus, Upload, UserRound, X } from "lucide-react";
 import {
   advancedSession,
   bankDetails,
@@ -15,15 +16,28 @@ import {
   playerOptions,
   plans,
   programs,
-  siblingOptions,
   uploadLimits,
   type ProgramId,
 } from "@/content/enrolment";
-import { ageOn, emptyEnrolment, normalise, plansFor, sessionLabel, STEPS, validateStep, type EnrolmentInput, type Errors } from "@/lib/enrolment/validate";
+import {
+  MAX_CHILDREN,
+  STEPS,
+  ageOn,
+  emptyEnrolment,
+  normaliseSelection,
+  plansFor,
+  priceChildren,
+  sessionLabel,
+  validateStep,
+  type ChildInput,
+  type EnrolmentInput,
+  type Errors,
+} from "@/lib/enrolment/validate";
 import { createClient } from "@/lib/supabase/client";
-import { submitEnrolment, type SubmitResult } from "@/app/academy/enrol/actions";
+import { addChild, submitEnrolment, type SubmitResult } from "@/app/academy/enrol/actions";
+import type { Student } from "@/lib/portal/types";
 
-const DRAFT_KEY = "bb-enrol-draft-v1";
+const DRAFT_KEY = "bb-enrol-draft-v2";
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-AU", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
 
 const input =
@@ -31,6 +45,8 @@ const input =
 const border = (err?: string) => (err ? "border-brand" : "border-line");
 
 type UploadItem = { key: string; name: string; size: number; path?: string; status: "uploading" | "done" | "error"; error?: string };
+
+export type MemberDetails = { name: string; email: string; phone: string; emergency: string; suburb: string };
 
 function Field({ label, hint, error, required, children }: { label: string; hint?: string; error?: string; required?: boolean; children: React.ReactNode }) {
   return (
@@ -61,6 +77,8 @@ function Select({ value, onChange, options, placeholder, error }: { value: strin
   );
 }
 
+const opts = (list: string[]) => list.map((o) => ({ value: o, label: o }));
+
 function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -80,12 +98,12 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function BankDetails({ playerName }: { playerName: string }) {
+function BankDetails({ reference }: { reference: string }) {
   const rows = [
     ["Account name", bankDetails.accountName],
     ["BSB", bankDetails.bsb],
     ["Account number", bankDetails.accountNumber],
-    ["Reference", paymentReference(playerName)],
+    ["Reference", reference],
   ];
   return (
     <dl className="divide-y divide-line rounded-xl border border-line bg-ink">
@@ -102,8 +120,33 @@ function BankDetails({ playerName }: { playerName: string }) {
   );
 }
 
-export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { name: string; email: string; phone: string }; cardEnabled?: boolean }) {
-  const [v, setV] = useState<EnrolmentInput>(emptyEnrolment);
+const childFromStudent = (s: Student): ChildInput => ({
+  studentId: s.id,
+  name: s.full_name,
+  dob: s.date_of_birth ?? "",
+  gender: s.gender ?? "",
+  level: s.level ?? "",
+  experience: s.experience ?? "",
+  medical: s.medical ?? "",
+});
+
+export function EnrolmentForm({
+  member,
+  students: initialStudents,
+  enrolledThisTerm,
+  cardEnabled = false,
+}: {
+  member: MemberDetails;
+  students: Student[];
+  enrolledThisTerm: string[];
+  cardEnabled?: boolean;
+}) {
+  const router = useRouter();
+  const [students, setStudents] = useState<Student[]>(initialStudents);
+  const [v, setV] = useState<EnrolmentInput>(() => ({
+    ...emptyEnrolment,
+    parent: { name: member.name, mobile: member.phone, emergency: member.emergency, suburb: member.suburb },
+  }));
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Errors>({});
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -112,10 +155,16 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<Extract<SubmitResult, { ok: true }> | null>(null);
   const [website, setWebsite] = useState("");
+  const [adding, setAdding] = useState(students.length === 0);
+  const [newChild, setNewChild] = useState({ name: "", dob: "", gender: "" });
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addBusy, setAddBusy] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
 
-  // Restore a saved draft (without files) and start a fresh upload folder.
+  useEffect(() => setStudents(initialStudents), [initialStudents]);
+
+  // Restore a saved draft (program choice, children, details) and start a fresh upload folder.
   useEffect(() => {
     let draft: Partial<EnrolmentInput> = {};
     try {
@@ -124,18 +173,14 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
     setV((cur) => ({
       ...cur,
       ...draft,
-      player: { ...cur.player, ...draft.player },
-      parent: {
-        ...cur.parent,
-        ...(prefill ? { name: prefill.name, email: prefill.email, mobile: prefill.phone } : {}),
-        ...Object.fromEntries(Object.entries(draft.parent ?? {}).filter(([, val]) => val)),
-      },
+      children: (draft.children ?? []).filter((c) => initialStudents.some((s) => s.id === c.studentId)),
+      parent: { ...cur.parent, ...Object.fromEntries(Object.entries(draft.parent ?? {}).filter(([, val]) => val)) },
       uploadId: crypto.randomUUID(),
       files: [],
       agree: false,
     }));
     loaded.current = true;
-  }, [prefill]);
+  }, [initialStudents]);
 
   useEffect(() => {
     if (!loaded.current || result) return;
@@ -152,22 +197,34 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
     setV((cur) => ({ ...cur, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
-  const setPlayer = (key: keyof EnrolmentInput["player"], value: string) => {
-    setV((cur) => ({ ...cur, player: { ...cur.player, [key]: value } }));
-    setErrors((e) => ({ ...e, [`player.${key}`]: undefined }));
-  };
   const setParent = (key: keyof EnrolmentInput["parent"], value: string) => {
     setV((cur) => ({ ...cur, parent: { ...cur.parent, [key]: value } }));
     setErrors((e) => ({ ...e, [`parent.${key}`]: undefined }));
   };
+  const setChild = (index: number, key: keyof ChildInput, value: string) => {
+    setV((cur) => ({ ...cur, children: cur.children.map((c, i) => (i === index ? { ...c, [key]: value } : c)) }));
+    setErrors((e) => ({ ...e, [`children.${index}.${key}`]: undefined }));
+  };
+  const toggleChild = (s: Student) => {
+    setV((cur) =>
+      cur.children.some((c) => c.studentId === s.id)
+        ? { ...cur, children: cur.children.filter((c) => c.studentId !== s.id) }
+        : { ...cur, children: [...cur.children, childFromStudent(s)] },
+    );
+    setErrors((e) => ({ ...e, children: undefined }));
+  };
 
-  const { planId, sessions, price } = useMemo(() => normalise(v), [v]);
+  const { planId, sessions } = useMemo(() => normaliseSelection(v), [v]);
+  const existingSiblings = enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
+  const pricing = useMemo(() => priceChildren(v.program, planId, Math.max(1, v.children.length), existingSiblings), [v.program, planId, v.children.length, existingSiblings]);
   const plan = plans.find((p) => p.id === planId);
-  const age = ageOn(v.player.dob);
-  const cardAvailable = cardEnabled && v.program !== "trial" && !!price?.total;
+  const total = v.children.length ? pricing?.total : pricing?.rows[0]?.total;
+  const cardAvailable = cardEnabled && v.program !== "trial" && !!total;
   const availableMethods = paymentMethods.filter((m) => m.id !== "card" || cardAvailable);
   const method = availableMethods.find((m) => m.id === v.paymentMethod);
   const isCard = method?.id === "card";
+  const childNames = v.children.map((c) => c.name);
+  const reference = paymentReference(childNames.length ? childNames.join(" & ") : "Student Name");
 
   const scrollTop = () => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -177,6 +234,19 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
     if (Object.keys(e).length) return;
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
     scrollTop();
+  }
+
+  async function saveNewChild() {
+    setAddBusy(true);
+    setAddError(null);
+    const res = await addChild(newChild).catch(() => ({ ok: false as const, error: "Couldn't add the child. Please try again." }));
+    setAddBusy(false);
+    if (!res.ok) return setAddError(res.error);
+    setStudents((list) => [...list, res.student]);
+    setV((cur) => ({ ...cur, children: [...cur.children, childFromStudent(res.student)] }));
+    setErrors((e) => ({ ...e, children: undefined }));
+    setNewChild({ name: "", dob: "", gender: "" });
+    setAdding(false);
   }
 
   async function onFiles(list: FileList | null) {
@@ -231,6 +301,7 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
       try {
         localStorage.removeItem(DRAFT_KEY);
       } catch {}
+      router.refresh();
       scrollTop();
       return;
     }
@@ -239,19 +310,12 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
       setErrors(res.errors);
       const firstStep = STEPS.findIndex((_, i) => Object.keys(validateStep(i, v)).length > 0);
       if (firstStep >= 0 && firstStep !== 3) setStep(firstStep);
+      else if (res.errors.children) setStep(1);
     }
   }
 
-  function enrolSibling() {
-    setV((cur) => ({
-      ...emptyEnrolment,
-      program: cur.program,
-      planId: cur.planId,
-      parent: cur.parent,
-      paymentMethod: cur.paymentMethod,
-      siblingOrder: Math.min(3, cur.siblingOrder + 1),
-      uploadId: crypto.randomUUID(),
-    }));
+  function enrolMore() {
+    setV((cur) => ({ ...emptyEnrolment, parent: cur.parent, uploadId: crypto.randomUUID() }));
     setUploads([]);
     setResult(null);
     setStep(0);
@@ -273,8 +337,8 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
         <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" aria-hidden="true" />
         <h2 className="mt-4 text-3xl font-bold">Enrolment received!</h2>
         <p className="mt-2 text-zinc-300">
-          Thanks! We&apos;ve emailed a copy to <span className="text-white">{v.parent.email}</span>. Our team will check your payment and confirm the
-          session placement.
+          Thanks! {childNames.join(", ")} {childNames.length > 1 ? "are" : "is"} enrolled pending payment check. We&apos;ve emailed a copy to{" "}
+          <span className="text-white">{member.email}</span>, and our team will confirm the session placement.
         </p>
         <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-line bg-ink p-5">
           <p className="text-xs uppercase tracking-widest text-zinc-500">Your reference</p>
@@ -282,11 +346,11 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
           {result.totalCents != null && <p className="mt-2 text-sm text-zinc-400">Total {money(result.totalCents)}</p>}
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <button type="button" onClick={enrolSibling} className="rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
-            Enrol a sibling
+          <button type="button" onClick={enrolMore} className="rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
+            Enrol in another program
           </button>
-          <Link href="/academy" className="rounded-full border border-white/25 px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-white/5">
-            Back to academy
+          <Link href="/portal" className="rounded-full border border-white/25 px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-white/5">
+            View my enrolments
           </Link>
         </div>
       </div>
@@ -301,13 +365,7 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
       <ol className="mb-6 grid grid-cols-4 gap-2" aria-label="Enrolment steps">
         {STEPS.map((label, i) => (
           <li key={label}>
-            <button
-              type="button"
-              disabled={i > step}
-              onClick={() => i < step && setStep(i)}
-              className="w-full text-left disabled:cursor-default"
-              aria-current={i === step ? "step" : undefined}
-            >
+            <button type="button" disabled={i > step} onClick={() => i < step && setStep(i)} className="w-full text-left disabled:cursor-default" aria-current={i === step ? "step" : undefined}>
               <span className={`block h-1.5 rounded-full ${i <= step ? "bg-brand" : "bg-white/10"}`} />
               <span className={`mt-2 hidden text-xs uppercase tracking-wider sm:block ${i === step ? "text-white" : "text-zinc-500"}`}>
                 {i + 1}. {label}
@@ -382,12 +440,7 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
                             name="session"
                             disabled={full}
                             checked={checked}
-                            onChange={() =>
-                              set(
-                                "sessions",
-                                v.program === "trial" ? [s.id] : checked ? v.sessions.filter((x) => x !== s.id) : [...v.sessions, s.id],
-                              )
-                            }
+                            onChange={() => set("sessions", v.program === "trial" ? [s.id] : checked ? v.sessions.filter((x) => x !== s.id) : [...v.sessions, s.id])}
                             className="mt-1 h-4 w-4 accent-[#d92027]"
                           />
                           <span className="min-w-0">
@@ -444,50 +497,109 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
                 </>
               )}
 
-              {plan?.familyDiscount && (
-                <Field label="Family discount" hint={familyDiscountNote} error={errors.siblingOrder}>
-                  <Select
-                    value={String(v.siblingOrder)}
-                    onChange={(val) => set("siblingOrder", Number(val))}
-                    placeholder="Choose…"
-                    options={siblingOptions.map((s) => ({ value: String(s.value), label: s.label }))}
-                  />
-                </Field>
-              )}
+              {plan?.familyDiscount && <p className="rounded-lg border border-line bg-ink px-3 py-2 text-xs text-zinc-400">{familyDiscountNote} Discounts are applied automatically when you enrol siblings.</p>}
             </div>
           )}
 
           {step === 1 && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <div>
-                <h2 className="text-2xl font-bold">Player information</h2>
-                <p className="mt-1 text-sm text-zinc-400">Please provide the player&apos;s details.</p>
+                <h2 className="text-2xl font-bold">Who are you enrolling?</h2>
+                <p className="mt-1 text-sm text-zinc-400">Tick each child to enrol in this program. Their details are saved for next time.</p>
               </div>
-              <Field label="Player full name" required error={errors["player.name"]}>
-                <input value={v.player.name} onChange={(e) => setPlayer("name", e.target.value)} maxLength={120} autoComplete="off" className={`${input} ${border(errors["player.name"])}`} />
-              </Field>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Date of birth" required error={errors["player.dob"]}>
-                  <input type="date" value={v.player.dob} onChange={(e) => setPlayer("dob", e.target.value)} max={new Date().toISOString().slice(0, 10)} className={`${input} ${border(errors["player.dob"])}`} />
-                </Field>
-                <Field label="Age">
-                  <input value={age != null && age >= 0 ? `${age} years` : ""} readOnly placeholder="Calculated from date of birth" className={`${input} border-line text-zinc-300`} tabIndex={-1} />
-                </Field>
-                <Field label="Gender" hint="Useful for competitions and reporting" error={errors["player.gender"]}>
-                  <Select value={v.player.gender} onChange={(val) => setPlayer("gender", val)} placeholder="Choose…" options={playerOptions.gender.map((o) => ({ value: o, label: o }))} />
-                </Field>
-                <Field label="Current playing level" required error={errors["player.level"]}>
-                  <Select value={v.player.level} onChange={(val) => setPlayer("level", val)} placeholder="Choose…" options={playerOptions.level.map((o) => ({ value: o, label: o }))} error={errors["player.level"]} />
-                </Field>
-                <Field label="Previous badminton experience" required error={errors["player.experience"]}>
-                  <Select value={v.player.experience} onChange={(val) => setPlayer("experience", val)} placeholder="Choose…" options={playerOptions.experience.map((o) => ({ value: o, label: o }))} error={errors["player.experience"]} />
-                </Field>
-                <Field label="How did you hear about us?" error={errors["player.heardFrom"]}>
-                  <Select value={v.player.heardFrom} onChange={(val) => setPlayer("heardFrom", val)} placeholder="Choose…" options={playerOptions.heardFrom.map((o) => ({ value: o, label: o }))} />
-                </Field>
-              </div>
-              <Field label="Medical conditions / injuries / allergies" hint='Write "None" if not applicable.' required error={errors["player.medical"]}>
-                <textarea rows={3} value={v.player.medical} onChange={(e) => setPlayer("medical", e.target.value)} maxLength={1000} className={`${input} ${border(errors["player.medical"])}`} />
+
+              {students.length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {students.map((s) => {
+                    const checked = v.children.some((c) => c.studentId === s.id);
+                    const age = ageOn(s.date_of_birth ?? "");
+                    return (
+                      <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ${checked ? "border-brand bg-brand/10" : "border-line hover:border-white/30"}`}>
+                        <input type="checkbox" checked={checked} onChange={() => toggleChild(s)} className="h-4 w-4 accent-[#d92027]" />
+                        <UserRound className="h-5 w-5 shrink-0 text-zinc-500" aria-hidden="true" />
+                        <span className="min-w-0">
+                          <span className="block font-medium text-white">{s.full_name}</span>
+                          <span className="block text-xs text-zinc-400">
+                            {age != null ? `Age ${age}` : "Date of birth needed"}
+                            {enrolledThisTerm.includes(s.id) && <span className="text-amber-300"> · already enrolled this term</span>}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {adding ? (
+                <div className="rounded-xl border border-line bg-ink p-4">
+                  <p className="font-medium text-white">Add a child</p>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                    <Field label="Full name" required>
+                      <input value={newChild.name} onChange={(e) => setNewChild({ ...newChild, name: e.target.value })} maxLength={120} className={`${input} border-line`} />
+                    </Field>
+                    <Field label="Date of birth" required>
+                      <input type="date" value={newChild.dob} onChange={(e) => setNewChild({ ...newChild, dob: e.target.value })} max={new Date().toISOString().slice(0, 10)} className={`${input} border-line`} />
+                    </Field>
+                    <Field label="Gender">
+                      <Select value={newChild.gender} onChange={(val) => setNewChild({ ...newChild, gender: val })} placeholder="Choose…" options={opts(playerOptions.gender)} />
+                    </Field>
+                  </div>
+                  {addError && <p className="mt-2 text-sm text-red-300">{addError}</p>}
+                  <div className="mt-4 flex gap-2">
+                    <button type="button" onClick={saveNewChild} disabled={addBusy} className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60">
+                      {addBusy && <Loader2 className="h-4 w-4 animate-spin" />} Add child
+                    </button>
+                    {students.length > 0 && (
+                      <button type="button" onClick={() => setAdding(false)} className="rounded-full px-4 py-2 text-sm text-zinc-400 hover:text-white">
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                v.children.length < MAX_CHILDREN && (
+                  <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-full border border-dashed border-white/30 px-4 py-2 text-sm text-zinc-200 hover:border-white">
+                    <Plus className="h-4 w-4" aria-hidden="true" /> Add a child
+                  </button>
+                )
+              )}
+              {errors.children && <p className="text-sm text-red-300">{errors.children}</p>}
+
+              {v.children.map((c, i) => {
+                const k = (f: string) => errors[`children.${i}.${f}`];
+                const age = ageOn(c.dob);
+                return (
+                  <div key={c.studentId} className="rounded-xl border border-line p-4 sm:p-5">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <p className="font-display text-lg uppercase tracking-wide text-white">{c.name}</p>
+                      <span className="text-xs text-zinc-500">{pricing?.rows[i]?.discount ? `Sibling discount −${money(pricing.rows[i].discount)}` : ""}</span>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label="Date of birth" required error={k("dob")}>
+                        <input type="date" value={c.dob} onChange={(e) => setChild(i, "dob", e.target.value)} max={new Date().toISOString().slice(0, 10)} className={`${input} ${border(k("dob"))}`} />
+                        {age != null && age >= 0 && <span className="mt-1 block text-xs text-zinc-500">Age {age}</span>}
+                      </Field>
+                      <Field label="Gender" hint="Useful for competitions and reporting" error={k("gender")}>
+                        <Select value={c.gender} onChange={(val) => setChild(i, "gender", val)} placeholder="Choose…" options={opts(playerOptions.gender)} />
+                      </Field>
+                      <Field label="Current playing level" required error={k("level")}>
+                        <Select value={c.level} onChange={(val) => setChild(i, "level", val)} placeholder="Choose…" options={opts(playerOptions.level)} error={k("level")} />
+                      </Field>
+                      <Field label="Previous badminton experience" required error={k("experience")}>
+                        <Select value={c.experience} onChange={(val) => setChild(i, "experience", val)} placeholder="Choose…" options={opts(playerOptions.experience)} error={k("experience")} />
+                      </Field>
+                    </div>
+                    <div className="mt-4">
+                      <Field label="Medical conditions / injuries / allergies" hint='Write "None" if not applicable.' required error={k("medical")}>
+                        <textarea rows={2} value={c.medical} onChange={(e) => setChild(i, "medical", e.target.value)} maxLength={1000} className={`${input} ${border(k("medical"))}`} />
+                      </Field>
+                    </div>
+                  </div>
+                );
+              })}
+
+              <Field label="How did you hear about us?" error={errors.heardFrom}>
+                <Select value={v.heardFrom} onChange={(val) => set("heardFrom", val)} placeholder="Choose…" options={opts(playerOptions.heardFrom)} />
               </Field>
             </div>
           )}
@@ -496,7 +608,9 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
             <div className="space-y-5">
               <div>
                 <h2 className="text-2xl font-bold">Parent / guardian details</h2>
-                <p className="mt-1 text-sm text-zinc-400">Primary contact details for academy communication and emergencies. Adult players can enter their own details.</p>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Filled in from your account. Changes are saved for next time. Signed in as <span className="text-white">{member.email}</span>.
+                </p>
               </div>
               <Field label="Parent / guardian full name" required error={errors["parent.name"]}>
                 <input value={v.parent.name} onChange={(e) => setParent("name", e.target.value)} maxLength={120} autoComplete="name" className={`${input} ${border(errors["parent.name"])}`} />
@@ -505,8 +619,8 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
                 <Field label="Mobile number" required error={errors["parent.mobile"]}>
                   <input type="tel" value={v.parent.mobile} onChange={(e) => setParent("mobile", e.target.value)} maxLength={30} autoComplete="tel" placeholder="04xx xxx xxx" className={`${input} ${border(errors["parent.mobile"])}`} />
                 </Field>
-                <Field label="Email address" hint="Enrolment confirmations and academy updates go here." required error={errors["parent.email"]}>
-                  <input type="email" value={v.parent.email} onChange={(e) => setParent("email", e.target.value)} maxLength={254} autoComplete="email" className={`${input} ${border(errors["parent.email"])}`} />
+                <Field label="Email address" hint="Enrolment confirmations and academy updates go here.">
+                  <input type="email" value={member.email} readOnly className={`${input} border-line text-zinc-400`} />
                 </Field>
                 <Field label="Emergency contact name / number" required error={errors["parent.emergency"]}>
                   <input value={v.parent.emergency} onChange={(e) => setParent("emergency", e.target.value)} maxLength={160} placeholder="e.g. Jane Smith 0400 000 000" className={`${input} ${border(errors["parent.emergency"])}`} />
@@ -531,8 +645,21 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
 
               <div className="rounded-xl border border-brand/40 bg-brand/5 p-4">
                 <p className="text-sm text-zinc-300">Amount to pay</p>
-                <p className="font-display text-3xl font-bold text-white">{price?.total != null ? money(price.total) : "Confirmed by our team"}</p>
-                {!!price?.discount && <p className="text-sm text-emerald-300">Includes family discount of {money(price.discount)}</p>}
+                <p className="font-display text-3xl font-bold text-white">{total != null ? money(total) : "Confirmed by our team"}</p>
+                {v.children.length > 1 && pricing && (
+                  <ul className="mt-2 space-y-0.5 text-sm text-zinc-300">
+                    {v.children.map((c, i) => (
+                      <li key={c.studentId} className="flex justify-between gap-3">
+                        <span>{c.name}</span>
+                        <span>
+                          {pricing.rows[i].total != null ? money(pricing.rows[i].total!) : "TBC"}
+                          {pricing.rows[i].discount > 0 && <span className="text-emerald-300"> (−{money(pricing.rows[i].discount)})</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {v.children.length === 1 && !!pricing?.discount && <p className="text-sm text-emerald-300">Includes family discount of {money(pricing.discount)}</p>}
               </div>
 
               <Field label="Payment method" required error={errors.paymentMethod}>
@@ -542,67 +669,67 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
               {(v.paymentMethod === "bank" || v.paymentMethod === "playon-bank") && (
                 <div>
                   <p className="mb-2 text-sm font-medium text-zinc-200">Bank transfer details</p>
-                  <BankDetails playerName={v.player.name} />
+                  <BankDetails reference={reference} />
                   <p className="mt-2 text-xs text-zinc-500">Please use the reference shown (student name + term) so we can match your payment.</p>
                 </div>
               )}
 
               {method?.needsVoucher && (
-                <Field label="PlayOn voucher number" required error={errors.voucher}>
+                <Field label="PlayOn voucher number(s)" required error={errors.voucher}>
                   <input value={v.voucher} onChange={(e) => set("voucher", e.target.value)} maxLength={60} className={`${input} ${border(errors.voucher)}`} />
                 </Field>
               )}
 
               {!isCard && (
-              <div>
-                <p className="text-sm font-medium text-zinc-200">
-                  Upload payment receipt / PlayOn voucher <span className="text-brand-300">*</span>
-                </p>
-                <p className="mt-0.5 text-xs text-zinc-500">Photos or PDF, up to {uploadLimits.maxFiles} files, 10 MB each.</p>
-                <label className={`mt-2 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center hover:border-white/40 ${errors.files ? "border-brand" : "border-line"}`}>
-                  <Upload className="h-6 w-6 text-brand-300" aria-hidden="true" />
-                  <span className="text-sm text-zinc-300">Tap to choose files</span>
-                  <input
-                    type="file"
-                    multiple
-                    accept={[...uploadLimits.accept, ".heic", ".heif"].join(",")}
-                    className="sr-only"
-                    onChange={(e) => {
-                      onFiles(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-                {uploads.length > 0 && (
-                  <ul className="mt-3 space-y-2">
-                    {uploads.map((u) => (
-                      <li key={u.key} className="flex items-center gap-3 rounded-lg border border-line bg-ink px-3 py-2 text-sm">
-                        {u.status === "uploading" ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-zinc-400" aria-hidden="true" />
-                        ) : u.status === "done" ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                        ) : (
-                          <FileText className="h-4 w-4 text-red-300" aria-hidden="true" />
-                        )}
-                        <span className="min-w-0 flex-1 truncate text-zinc-200">{u.name}</span>
-                        {u.error && <span className="text-xs text-red-300">{u.error}</span>}
-                        <button type="button" onClick={() => removeUpload(u)} aria-label={`Remove ${u.name}`} className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white">
-                          <X className="h-4 w-4" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {errors.files && <p className="mt-2 text-sm text-red-300">{errors.files}</p>}
-              </div>
+                <div>
+                  <p className="text-sm font-medium text-zinc-200">
+                    Upload payment receipt / PlayOn voucher <span className="text-brand-300">*</span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-zinc-500">Photos or PDF, up to {uploadLimits.maxFiles} files, 10 MB each.</p>
+                  <label className={`mt-2 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center hover:border-white/40 ${errors.files ? "border-brand" : "border-line"}`}>
+                    <Upload className="h-6 w-6 text-brand-300" aria-hidden="true" />
+                    <span className="text-sm text-zinc-300">Tap to choose files</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept={[...uploadLimits.accept, ".heic", ".heif"].join(",")}
+                      className="sr-only"
+                      onChange={(e) => {
+                        onFiles(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {uploads.length > 0 && (
+                    <ul className="mt-3 space-y-2">
+                      {uploads.map((u) => (
+                        <li key={u.key} className="flex items-center gap-3 rounded-lg border border-line bg-ink px-3 py-2 text-sm">
+                          {u.status === "uploading" ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-zinc-400" aria-hidden="true" />
+                          ) : u.status === "done" ? (
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                          ) : (
+                            <FileText className="h-4 w-4 text-red-300" aria-hidden="true" />
+                          )}
+                          <span className="min-w-0 flex-1 truncate text-zinc-200">{u.name}</span>
+                          {u.error && <span className="text-xs text-red-300">{u.error}</span>}
+                          <button type="button" onClick={() => removeUpload(u)} aria-label={`Remove ${u.name}`} className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white">
+                            <X className="h-4 w-4" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {errors.files && <p className="mt-2 text-sm text-red-300">{errors.files}</p>}
+                </div>
               )}
 
               {isCard && (
                 <div className="flex items-start gap-3 rounded-xl border border-line bg-ink p-4 text-sm text-zinc-300">
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
                   <p>
-                    After you submit, you&apos;ll go to Square&apos;s secure checkout to pay {price?.total != null ? money(price.total) : ""} by card, Apple Pay or Google Pay.
-                    Your card details never touch our website. You&apos;ll come straight back here once payment is done.
+                    After you submit, you&apos;ll go to Square&apos;s secure checkout to pay {total != null ? money(total) : ""} by card, Apple Pay or Google Pay. Your card
+                    details never touch our website. You&apos;ll come straight back here once payment is done.
                   </p>
                 </div>
               )}
@@ -684,25 +811,34 @@ export function EnrolmentForm({ prefill, cardEnabled = false }: { prefill?: { na
                 )}
               </dd>
             </div>
-            {v.player.name && (
-              <div>
-                <dt className="text-zinc-500">Player</dt>
-                <dd className="text-zinc-200">{v.player.name}</dd>
-              </div>
-            )}
+            <div>
+              <dt className="text-zinc-500">{v.children.length > 1 ? "Players" : "Player"}</dt>
+              <dd className="text-zinc-200">
+                {v.children.length ? (
+                  <ul className="space-y-0.5">
+                    {v.children.map((c, i) => (
+                      <li key={c.studentId} className="flex justify-between gap-2">
+                        <span>{c.name}</span>
+                        {pricing?.rows[i]?.total != null && <span className="text-zinc-400">{money(pricing.rows[i].total!)}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  "—"
+                )}
+              </dd>
+            </div>
           </dl>
           <div className="mt-4 border-t border-line pt-4">
-            {!!price?.discount && (
+            {!!pricing?.discount && v.children.length > 0 && (
               <p className="flex justify-between text-sm text-emerald-300">
                 <span>Family discount</span>
-                <span>−{money(price.discount)}</span>
+                <span>−{money(pricing.discount)}</span>
               </p>
             )}
             <p className="mt-1 flex items-baseline justify-between">
               <span className="text-sm text-zinc-400">Total</span>
-              <span className="font-display text-2xl font-bold text-white">
-                {price?.total != null ? money(price.total) : v.program === "trial" ? "TBC" : "—"}
-              </span>
+              <span className="font-display text-2xl font-bold text-white">{total != null ? money(total) : v.program === "trial" ? "TBC" : "—"}</span>
             </p>
           </div>
         </aside>
