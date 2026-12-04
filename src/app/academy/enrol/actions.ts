@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
-import { enrolmentTerm, plans, playerOptions, programs } from "@/content/enrolment";
+import { openTerms, plans, playerOptions, programs, type Term } from "@/content/enrolment";
 import { MAX_CHILDREN, ageOn, normaliseSelection, priceChildren, sessionLabel, validateAll, type EnrolmentInput, type Errors } from "@/lib/enrolment/validate";
 import { getFamily } from "@/lib/enrolment/family";
 import { sendEnrolmentReceived } from "@/lib/email";
@@ -29,10 +29,10 @@ function limited(ip: string) {
   return recent.length > 8;
 }
 
-function makeReference() {
+function makeReference(term: Term) {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(5));
-  return `BB-${enrolmentTerm.shortName}-${[...bytes].map((b) => alphabet[b % alphabet.length]).join("")}`;
+  return `BB-${term.refCode}-${[...bytes].map((b) => alphabet[b % alphabet.length]).join("")}`;
 }
 
 const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
@@ -62,7 +62,8 @@ export async function addChild(input: { name: string; dob: string; gender: strin
 export async function submitEnrolment(raw: EnrolmentInput & { website?: string }): Promise<SubmitResult> {
   // Honeypot field: real people never fill it in.
   if (raw.website) return { ok: true, reference: "BB-OK", totalCents: null };
-  if (!enrolmentTerm.open) return { ok: false, error: "Enrolments for this term are closed. Please contact us." };
+  const term = openTerms.find((t) => t.id === raw.termId);
+  if (!term) return { ok: false, error: "Enrolments for this term are closed. Please choose another term or contact us." };
 
   const profile = await getCurrentProfile();
   if (!profile) return { ok: false, error: "Please sign in to enrol." };
@@ -72,6 +73,7 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
   if (limited(ip)) return { ok: false, error: "Too many submissions. Please try again later or contact us." };
 
   const v: EnrolmentInput = {
+    termId: term.id,
     program: raw.program,
     planId: clip(raw.planId, 40),
     sessions: Array.isArray(raw.sessions) ? raw.sessions.map((s) => clip(s, 20)).slice(0, 12) : [],
@@ -110,14 +112,17 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
   if (Object.keys(errors).length) return { ok: false, error: "Please check the highlighted fields.", errors };
 
   const { planId, sessions } = normaliseSelection(v);
-  const existingSiblings = family.enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
-  const pricing = priceChildren(v.program, planId, v.children.length, existingSiblings);
+  const enrolledThisTerm = v.program === "camp" ? [] : (family.enrolledByTerm[term.name] ?? []);
+  const existingSiblings = enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
+  const pricing = priceChildren(v.program, planId, v.children.length, existingSiblings, sessions.length);
   if (!pricing) return { ok: false, error: "Please choose a training plan." };
 
   const supabase = await createClient();
   const origin = await getOrigin();
-  const groupRef = makeReference();
-  const planName = plans.find((p) => p.id === planId)?.name ?? (v.program === "trial" ? "Trial lesson" : "Group training");
+  const groupRef = makeReference(term);
+  const planName =
+    plans.find((p) => p.id === planId)?.name ??
+    (v.program === "trial" ? "Trial lesson" : v.program === "camp" ? `Holiday camp (${sessions.length} week${sessions.length === 1 ? "" : "s"})` : "Group training");
   const childNames = v.children.map((c) => own.get(c.studentId)!.full_name);
 
   // Card: create one Square checkout page for the whole family first.
@@ -128,7 +133,7 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
     try {
       checkout = await createCheckout({
         reference: groupRef,
-        name: `${enrolmentTerm.name} – ${planName} – ${childNames.join(", ")}`,
+        name: `${term.name} – ${planName} – ${childNames.join(", ")}`,
         amountCents: pricing.total,
         buyerEmail: profile.email,
         redirectUrl: `${origin}/academy/enrol/complete?ref=${groupRef}`,
@@ -157,11 +162,11 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
   const rows = v.children.map((c, i) => {
     const price = pricing.rows[i];
     return {
-      reference: makeReference(),
+      reference: makeReference(term),
       group_ref: groupRef,
       user_id: profile.id,
       student_id: c.studentId,
-      term: enrolmentTerm.name,
+      term: term.name,
       program: v.program,
       plan: planId,
       sessions,
@@ -204,7 +209,8 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
     parentName: v.parent.name,
     players: rows.map((r) => ({ name: r.player_name, totalCents: r.total_cents, discountCents: r.discount_cents })),
     program: programs.find((p) => p.id === v.program)?.name ?? v.program,
-    plan: planId ? planName : v.program === "trial" ? "Trial lesson" : "",
+    plan: planName,
+    termName: term.name,
     sessions: sessions.map(sessionLabel),
     totalCents: pricing.total,
     paymentMethod: v.paymentMethod,

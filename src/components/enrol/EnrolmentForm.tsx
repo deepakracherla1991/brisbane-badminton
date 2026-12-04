@@ -7,15 +7,20 @@ import { Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, Loader2
 import {
   advancedSession,
   bankDetails,
+  campPricePerWeekCents,
   enrolmentTerm,
   familyDiscountNote,
   importantNotes,
   kidsSessions,
+  openTerms,
   paymentMethods,
   paymentReference,
+  planForSessionCount,
+  planSummary,
   playerOptions,
   plans,
   programs,
+  termById,
   uploadLimits,
   type ProgramId,
 } from "@/content/enrolment";
@@ -133,18 +138,20 @@ const childFromStudent = (s: Student): ChildInput => ({
 export function EnrolmentForm({
   member,
   students: initialStudents,
-  enrolledThisTerm,
+  enrolledByTerm,
   cardEnabled = false,
 }: {
   member: MemberDetails;
   students: Student[];
-  enrolledThisTerm: string[];
+  /** Student ids already enrolled, keyed by term name. */
+  enrolledByTerm: Record<string, string[]>;
   cardEnabled?: boolean;
 }) {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>(initialStudents);
   const [v, setV] = useState<EnrolmentInput>(() => ({
     ...emptyEnrolment,
+    termId: openTerms[0]?.id ?? "",
     parent: { name: member.name, mobile: member.phone, emergency: member.emergency, suburb: member.suburb },
   }));
   const [step, setStep] = useState(0);
@@ -155,6 +162,7 @@ export function EnrolmentForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<Extract<SubmitResult, { ok: true }> | null>(null);
   const [website, setWebsite] = useState("");
+  const [planNotice, setPlanNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(students.length === 0);
   const [newChild, setNewChild] = useState({ name: "", dob: "", gender: "" });
   const [addError, setAddError] = useState<string | null>(null);
@@ -173,6 +181,8 @@ export function EnrolmentForm({
     setV((cur) => ({
       ...cur,
       ...draft,
+      // A saved draft may point at a term that has since closed.
+      termId: openTerms.some((t) => t.id === draft.termId) ? draft.termId! : cur.termId,
       children: (draft.children ?? []).filter((c) => initialStudents.some((s) => s.id === c.studentId)),
       parent: { ...cur.parent, ...Object.fromEntries(Object.entries(draft.parent ?? {}).filter(([, val]) => val)) },
       uploadId: crypto.randomUUID(),
@@ -205,6 +215,18 @@ export function EnrolmentForm({
     setV((cur) => ({ ...cur, children: cur.children.map((c, i) => (i === index ? { ...c, [key]: value } : c)) }));
     setErrors((e) => ({ ...e, [`children.${index}.${key}`]: undefined }));
   };
+  /** Ticking sessions moves to the plan with that many sessions a week (Foundation → Development → Performance). */
+  const toggleSession = (id: string, checked: boolean) => {
+    if (v.program === "trial") return set("sessions", [id]);
+    if (v.program === "camp") return set("sessions", checked ? v.sessions.filter((x) => x !== id) : [...v.sessions, id]);
+    const sessions = checked ? v.sessions.filter((x) => x !== id) : [...v.sessions, id];
+    set("sessions", sessions);
+    const match = sessions.length ? planForSessionCount(v.planId || "foundation", sessions.length) : null;
+    if (match && match.id !== v.planId) {
+      set("planId", match.id);
+      setPlanNotice(`Changed to the ${match.name} (${sessions.length} session${sessions.length === 1 ? "" : "s"} a week, ${money(match.priceCents)}).`);
+    } else if (!match) setPlanNotice(null);
+  };
   const toggleChild = (s: Student) => {
     setV((cur) =>
       cur.children.some((c) => c.studentId === s.id)
@@ -215,8 +237,16 @@ export function EnrolmentForm({
   };
 
   const { planId, sessions } = useMemo(() => normaliseSelection(v), [v]);
-  const existingSiblings = enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
-  const pricing = useMemo(() => priceChildren(v.program, planId, Math.max(1, v.children.length), existingSiblings), [v.program, planId, v.children.length, existingSiblings]);
+  const term = termById(v.termId) ?? enrolmentTerm;
+  const enrolledThisTerm = enrolledByTerm[term.name] ?? [];
+  // Family discounts don't apply to holiday camps. Before any child is ticked, show the full price.
+  const existingSiblings =
+    v.program === "camp" || !v.children.length ? 0 : enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
+  const campWeeks = v.program === "camp" ? sessions.length : 0;
+  const pricing = useMemo(
+    () => priceChildren(v.program, planId, Math.max(1, v.children.length), existingSiblings, campWeeks),
+    [v.program, planId, v.children.length, existingSiblings, campWeeks],
+  );
   const plan = plans.find((p) => p.id === planId);
   const total = v.children.length ? pricing?.total : pricing?.rows[0]?.total;
   const cardAvailable = cardEnabled && v.program !== "trial" && !!total;
@@ -224,7 +254,7 @@ export function EnrolmentForm({
   const method = availableMethods.find((m) => m.id === v.paymentMethod);
   const isCard = method?.id === "card";
   const childNames = v.children.map((c) => c.name);
-  const reference = paymentReference(childNames.length ? childNames.join(" & ") : "Student Name");
+  const reference = paymentReference(childNames.length ? childNames.join(" & ") : "Student Name", term);
 
   const scrollTop = () => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -315,14 +345,14 @@ export function EnrolmentForm({
   }
 
   function enrolMore() {
-    setV((cur) => ({ ...emptyEnrolment, parent: cur.parent, uploadId: crypto.randomUUID() }));
+    setV((cur) => ({ ...emptyEnrolment, termId: cur.termId, parent: cur.parent, uploadId: crypto.randomUUID() }));
     setUploads([]);
     setResult(null);
     setStep(0);
     scrollTop();
   }
 
-  if (!enrolmentTerm.open) {
+  if (!openTerms.length) {
     return (
       <div className="card p-8 text-center">
         <h2 className="text-2xl font-bold">Enrolments are closed</h2>
@@ -357,7 +387,7 @@ export function EnrolmentForm({
     );
   }
 
-  const kidsPlanOptions = plansFor("kids").map((p) => ({ value: p.id, label: `${p.name} – ${money(p.priceCents)}${p.id.startsWith("double") ? " total" : "/term"}` }));
+  const kidsPlanOptions = plansFor("kids").map((p) => ({ value: p.id, label: `${p.name} – ${money(p.priceCents)}${p.family === "double" ? " total" : "/term"}` }));
 
   return (
     <div ref={topRef} className="scroll-mt-24">
@@ -387,8 +417,32 @@ export function EnrolmentForm({
             <div className="space-y-6">
               <div>
                 <h2 className="text-2xl font-bold">Program selection</h2>
-                <p className="mt-1 text-sm text-zinc-400">Choose the training program, your preferred sessions and a training plan.</p>
+                <p className="mt-1 text-sm text-zinc-400">Choose the term, the training program, your preferred sessions and a training plan.</p>
               </div>
+
+              {openTerms.length > 1 ? (
+                <Field label="Term" required error={errors.termId}>
+                  <Select
+                    value={v.termId}
+                    onChange={(val) => {
+                      set("termId", val);
+                      if (v.program === "camp") set("sessions", []);
+                    }}
+                    placeholder="Choose a term…"
+                    options={openTerms.map((t) => ({ value: t.id, label: `${t.name} (${t.dates})` }))}
+                    error={errors.termId}
+                  />
+                </Field>
+              ) : (
+                <div className="rounded-xl border border-line bg-ink p-4">
+                  <p className="text-xs uppercase tracking-widest text-zinc-500">Term</p>
+                  <p className="mt-1 font-medium text-white">{term.name}</p>
+                  <p className="text-sm text-zinc-400">
+                    {term.dates} · {term.weeks} weeks
+                  </p>
+                  {errors.termId && <p className="mt-2 text-sm text-red-300">{errors.termId}</p>}
+                </div>
+              )}
 
               <Field label="Program" required error={errors.program}>
                 <Select
@@ -408,10 +462,51 @@ export function EnrolmentForm({
               {v.program === "kids" && (
                 <>
                   <Field label="Training plan" required error={errors.planId}>
-                    <Select value={v.planId} onChange={(val) => set("planId", val)} placeholder="Choose a training plan…" options={kidsPlanOptions} error={errors.planId} />
+                    <Select
+                      value={v.planId}
+                      onChange={(val) => {
+                        set("planId", val);
+                        setPlanNotice(null);
+                      }}
+                      placeholder="Choose a training plan…"
+                      options={kidsPlanOptions}
+                      error={errors.planId}
+                    />
                   </Field>
-                  {plan && <p className="-mt-3 text-sm text-zinc-400">{plan.summary}</p>}
+                  {plan && <p className="-mt-3 text-sm text-zinc-400">{planSummary(plan, term)}</p>}
                 </>
+              )}
+
+              {v.program === "camp" && (
+                <fieldset>
+                  <legend className="text-sm font-medium text-zinc-200">
+                    Camp weeks <span className="text-brand-300">*</span>
+                  </legend>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    School holidays after {term.name}. Tick every week you&apos;d like.{" "}
+                    {campPricePerWeekCents != null ? `${money(campPricePerWeekCents)} per week.` : "Our team will confirm the price and daily times."}
+                  </p>
+                  {term.camps.length ? (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {term.camps.map((c) => {
+                        const checked = v.sessions.includes(c.id);
+                        const [week, dates] = c.label.split(": ");
+                        return (
+                          <label key={c.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors ${checked ? "border-brand bg-brand/10" : "border-line hover:border-white/30"}`}>
+                            <input type="checkbox" checked={checked} onChange={() => toggleSession(c.id, checked)} className="mt-1 h-4 w-4 accent-[#d92027]" />
+                            <span className="min-w-0">
+                              <span className="block font-medium text-white">{week}</span>
+                              <span className="block text-sm text-zinc-400">{dates ?? c.label}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-sm text-zinc-400">There are no holiday camps listed for this term yet.</p>
+                  )}
+                  {errors.sessions && <p className="mt-2 text-sm text-red-300">{errors.sessions}</p>}
+                </fieldset>
               )}
 
               {(v.program === "kids" || v.program === "trial") && (
@@ -422,8 +517,15 @@ export function EnrolmentForm({
                   <p className="mt-0.5 text-xs text-zinc-500">
                     {v.program === "trial"
                       ? "Choose one session to try."
-                      : `Select all sessions you'd like to attend${plan && plan.minSessions > 1 ? ` (at least ${plan.minSessions})` : ""}. Final placement is subject to availability and coach approval.`}
+                      : plan?.perWeek != null
+                        ? `Your plan includes ${plan.perWeek} session${plan.perWeek === 1 ? "" : "s"} a week. Tick ${plan.perWeek === 1 ? "the session" : `${plan.perWeek} sessions`} you'd like${plan.family ? ". Tick more or fewer and your plan and price update automatically" : ""}. Final placement is subject to availability and coach approval.`
+                        : "Tick every session you'd like to attend. Final placement is subject to availability and coach approval."}
                   </p>
+                  {planNotice && (
+                    <p role="status" className="mt-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+                      {planNotice}
+                    </p>
+                  )}
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     {kidsSessions.map((s) => {
                       const checked = v.sessions.includes(s.id);
@@ -440,7 +542,7 @@ export function EnrolmentForm({
                             name="session"
                             disabled={full}
                             checked={checked}
-                            onChange={() => set("sessions", v.program === "trial" ? [s.id] : checked ? v.sessions.filter((x) => x !== s.id) : [...v.sessions, s.id])}
+                            onChange={() => toggleSession(s.id, checked)}
                             className="mt-1 h-4 w-4 accent-[#d92027]"
                           />
                           <span className="min-w-0">
@@ -469,7 +571,9 @@ export function EnrolmentForm({
                     <p className="mt-1 font-medium text-white">
                       {advancedSession.day} · {advancedSession.time}
                     </p>
-                    <p className="text-sm text-zinc-400">Advanced Squad – $525/term · 10 lessons</p>
+                    <p className="text-sm text-zinc-400">
+                      Advanced Squad – {money(plans.find((p) => p.id === "advanced-squad")?.priceCents ?? 0)}/term · {term.weeks} lessons
+                    </p>
                   </div>
                   <fieldset>
                     <legend className="text-sm font-medium text-zinc-200">
@@ -521,7 +625,7 @@ export function EnrolmentForm({
                           <span className="block font-medium text-white">{s.full_name}</span>
                           <span className="block text-xs text-zinc-400">
                             {age != null ? `Age ${age}` : "Date of birth needed"}
-                            {enrolledThisTerm.includes(s.id) && <span className="text-amber-300"> · already enrolled this term</span>}
+                            {v.program !== "camp" && enrolledThisTerm.includes(s.id) && <span className="text-amber-300"> · already enrolled in {term.name}</span>}
                           </span>
                         </span>
                       </label>
@@ -785,25 +889,25 @@ export function EnrolmentForm({
         {/* Summary */}
         <aside className="card p-5 lg:sticky lg:top-24">
           <p className="text-xs uppercase tracking-widest text-zinc-500">Your enrolment</p>
-          <p className="mt-1 font-display text-lg font-bold uppercase text-white">{enrolmentTerm.name}</p>
+          <p className="mt-1 font-display text-lg font-bold uppercase text-white">{v.program === "camp" ? `Holidays after ${term.name}` : term.name}</p>
           <dl className="mt-4 space-y-3 text-sm">
             <div>
               <dt className="text-zinc-500">Program</dt>
               <dd className="text-zinc-200">{programs.find((p) => p.id === v.program)?.name ?? "—"}</dd>
             </div>
-            {v.program !== "trial" && (
+            {v.program !== "trial" && v.program !== "camp" && (
               <div>
                 <dt className="text-zinc-500">Plan</dt>
                 <dd className="text-zinc-200">{plan?.name ?? "—"}</dd>
               </div>
             )}
             <div>
-              <dt className="text-zinc-500">Sessions</dt>
+              <dt className="text-zinc-500">{v.program === "camp" ? "Camp weeks" : "Sessions"}</dt>
               <dd className="text-zinc-200">
                 {sessions.length ? (
                   <ul className="space-y-0.5">
                     {sessions.map((s) => (
-                      <li key={s}>{sessionLabel(s).split(" | ")[0]}</li>
+                      <li key={s}>{sessionLabel(s).split(" | ")[0].replace("Holiday camp ", "")}</li>
                     ))}
                   </ul>
                 ) : (
@@ -838,7 +942,7 @@ export function EnrolmentForm({
             )}
             <p className="mt-1 flex items-baseline justify-between">
               <span className="text-sm text-zinc-400">Total</span>
-              <span className="font-display text-2xl font-bold text-white">{total != null ? money(total) : v.program === "trial" ? "TBC" : "—"}</span>
+              <span className="font-display text-2xl font-bold text-white">{total != null ? money(total) : v.program === "trial" || (v.program === "camp" && sessions.length) ? "TBC" : "—"}</span>
             </p>
           </div>
         </aside>

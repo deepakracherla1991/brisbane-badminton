@@ -8,12 +8,12 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/portal/auth";
 import { isSquareConfigured } from "@/lib/square";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
-import { advancedSession, enrolmentTerm, familyDiscountNote, kidsSessions, plans, programStructure } from "@/content/enrolment";
+import { advancedSession, campPricePerWeekCents, enrolmentTerm, familyDiscountNote, kidsSessions, openTerms, plans, programStructure, terms } from "@/content/enrolment";
 import { site } from "@/content/site";
 
 export const metadata: Metadata = {
-  title: `Academy enrolment – ${enrolmentTerm.name}`,
-  description: `Enrol in Brisbane Badminton Academy group training for ${enrolmentTerm.name}. Kids group training, Advanced Squad and trial lessons.`,
+  title: "Academy enrolment 2027",
+  description: `Enrol in Brisbane Badminton Academy for ${enrolmentTerm.name}: kids group training, Advanced Squad, trial lessons and school holiday camps.`,
 };
 
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-AU")}`;
@@ -34,8 +34,8 @@ export default async function EnrolPage() {
     <>
       <PageHero
         eyebrow="Academy enrolment"
-        title={`${enrolmentTerm.name} group training`}
-        intro={`Term dates: ${enrolmentTerm.dates}. Beginners welcome. Suitable for kids, teens and adults.`}
+        title={openTerms.length ? `${openTerms.map((t) => t.name).join(" & ")} enrolments open` : "Academy enrolment"}
+        intro={`${openTerms.length ? `${enrolmentTerm.name}: ${enrolmentTerm.dates} (${enrolmentTerm.weeks} weeks). ` : ""}Group training, Advanced Squad, trial lessons and school holiday camps. Beginners welcome.`}
         image="/images/academy/training2.jpg"
       />
 
@@ -87,13 +87,57 @@ export default async function EnrolPage() {
             </div>
           </div>
 
+          {/* Term dates and holiday camps */}
+          <div className="grid gap-5 lg:grid-cols-2">
+            <div className="card p-6">
+              <h2 className="text-xl font-bold">2027 term dates</h2>
+              <ul className="mt-3 divide-y divide-line text-sm">
+                {terms
+                  .filter((t) => t.id.startsWith("2027"))
+                  .map((t) => (
+                    <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <span>
+                        <span className="font-medium text-white">{t.name.replace(", 2027", "")}</span>
+                        <span className="block text-zinc-400">
+                          {t.dates.replace(" 2027", "")} · {t.weeks} weeks
+                        </span>
+                      </span>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${t.open ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-zinc-400"}`}>
+                        {t.open ? "Enrolling now" : "Opens later"}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+            <div className="card p-6">
+              <h2 className="text-xl font-bold">School holiday camps 2027–28</h2>
+              <p className="mt-1 text-sm text-zinc-400">
+                {campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week. ` : ""}Book camps for the holidays after an open term using the form below.
+              </p>
+              <ul className="mt-3 space-y-3 text-sm">
+                {terms
+                  .filter((t) => t.camps.length)
+                  .map((t) => (
+                    <li key={t.id}>
+                      <span className="font-medium text-white">After {t.name.replace(", 2027", "")}</span>
+                      <ul className="mt-0.5 text-zinc-400">
+                        {t.camps.map((c) => (
+                          <li key={c.id}>{c.label}</li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          </div>
+
           {/* Form */}
           <div id="form" className="scroll-mt-24">
             {isSupabaseConfigured && member && family ? (
               <EnrolmentForm
                 member={member}
                 students={family.students}
-                enrolledThisTerm={family.enrolledThisTerm}
+                enrolledByTerm={family.enrolledByTerm}
                 cardEnabled={isSquareConfigured && isAdminClientConfigured}
               />
             ) : isSupabaseConfigured ? (

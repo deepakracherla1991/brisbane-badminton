@@ -81,13 +81,13 @@ Replaces the Google Form and Google Sheet for term group-training enrolments. Ev
 
 **Family discount** is applied automatically. Children already enrolled this term count first, so the next child gets the 2nd-child discount ($25 off) and further children the 3rd-child discount ($50 off), on plans that allow it.
 
-Each child becomes their own enrolment record. Children enrolled together share a **family reference** (e.g. `BB-T4-K7Q2M`), one card payment, one receipt upload and one confirmation email. The academy inbox gets a notification (`ACADEMY_NOTIFY_EMAIL`, default `admin@badmintonbrisbane.com.au`). Drafts are saved in the browser, so parents can come back to finish.
+Each child becomes their own enrolment record. Children enrolled together share a **family reference** (e.g. `BB-27T1-K7Q2M`), one card payment, one receipt upload and one confirmation email. The academy inbox gets a notification (`ACADEMY_NOTIFY_EMAIL`, default `admin@badmintonbrisbane.com.au`). Drafts are saved in the browser, so parents can come back to finish.
 
 **Staff** see submissions under **Portal → Enrolments**: filter by status and term, search, view details and receipts, set the enrolment status (New / Confirmed / Waitlisted / Declined / Cancelled) and payment status, add staff notes, optionally email the parent, and **Export CSV** for Excel or Google Sheets.
 
-**Each term**, edit `src/content/enrolment.ts`: term name and dates, sessions (and whether each is open, limited or full), plans and prices, discounts, bank details and important notes. Set `enrolmentTerm.open = false` to close enrolments.
+**Terms and holiday camps** live in `terms` in `src/content/enrolment.ts`: each term has its dates, number of weeks, the holiday camp weeks that follow it, and `open`. Set `open: true` on a term to start taking enrolments for it (more than one can be open; parents then pick the term). Lesson counts in plan descriptions follow the term's weeks. Parents book **School Holiday Camps** on the same form by ticking the weeks; set `campPricePerWeekCents` to show and charge a price, or leave it `null` and staff confirm the price. Also edit the sessions (and whether each is open, limited or full), plans and prices, discounts, bank details and important notes there.
 
-**Setup:** in the Supabase SQL editor, run `supabase/migrations/0002_enrolment_form.sql`, `0003_square_payments.sql` and `0004_members_only_enrolment.sql`, in that order. Together they create the `enrolment_applications` table and the private `enrolment-uploads` storage bucket. They also restrict enrolment to signed-in members (for their own children only) and add the saved parent and child details.
+**Setup:** in the Supabase SQL editor, run `supabase/migrations/0002_enrolment_form.sql`, `0003_square_payments.sql`, `0004_members_only_enrolment.sql` and `0005_holiday_camps.sql`, in that order. Together they create the `enrolment_applications` table and the private `enrolment-uploads` storage bucket. They also restrict enrolment to signed-in members (for their own children only) and add the saved parent and child details.
 
 ### Card payments with Square
 

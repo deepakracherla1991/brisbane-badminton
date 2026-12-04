@@ -1,5 +1,5 @@
 import { coaches, site } from "@/content/site";
-import { advancedSession, enrolmentTerm, kidsSessions, plans } from "@/content/enrolment";
+import { advancedSession, campPricePerWeekCents, enrolmentTerm, kidsSessions, openTerms, planSummary, plans, terms } from "@/content/enrolment";
 
 import { ASSISTANT_NAME } from "./assistant-config";
 
@@ -65,12 +65,16 @@ ${rates}
 
 # Academy (${page("/academy")})
 ${list(site.academy.points)}
-To enrol in group training, use the online enrolment form (${page("/academy/enrol")}). No account is needed. ${enrolmentTerm.name} runs ${enrolmentTerm.dates}. Each lesson is 2 hours, with about 4–6 students per coach.
+To enrol in group training, use the online enrolment form (${page("/academy/enrol")}). Parents sign in (or create a free account) first, then can enrol one or more children at once. ${openTerms.length ? `Enrolments are open now for ${openTerms.map((t) => t.name).join(" and ")}.` : "Enrolments are currently closed."} Other terms open closer to the time. Each lesson is 2 hours, with about 4–6 students per coach.
+2027 term dates:
+${list(terms.filter((t) => t.id.startsWith("2027")).map((t) => `${t.name}: ${t.dates} (${t.weeks} weeks)${t.open ? ", enrolling now" : ", enrolments open later"}`))}
+School holiday camps are booked on the same enrolment form (choose "School Holiday Camp", then the weeks). ${campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week.` : "The academy team confirms camp prices and daily times."}
+${list(terms.filter((t) => t.camps.length).map((t) => `After ${t.name}: ${t.camps.map((c) => c.label).join("; ")}`))}
 Kids group sessions:
 ${list(kidsSessions.map((s) => `${s.day} ${s.time}: ${s.level}${s.status === "full" ? " (full)" : s.status === "limited" ? " (limited spots)" : ""}`))}
 Advanced Squad (invite only): ${advancedSession.day} ${advancedSession.time}.
 Training plans:
-${list(plans.map((p) => `${p.name}: $${p.priceCents / 100} (${p.summary})`))}
+${list(plans.map((p) => `${p.name}: $${p.priceCents / 100} (${planSummary(p, enrolmentTerm)})`))}
 Family discount: second child $25 off and third child or more $50 off per term, on the Foundation Plan and above (not Starter, trial lessons, holiday camps or other offers).
 Payment is by bank transfer or PlayOn voucher, and the receipt is uploaded on the form. Makeup lessons need 24 hours' notice by email, max 2 per term, within the same term. Non-marking shoes are required.
 Over 100 active academy members. Individual player assessments help place new players in the right group. PlayOn vouchers are accepted.

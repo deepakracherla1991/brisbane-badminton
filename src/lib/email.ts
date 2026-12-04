@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { site } from "@/content/site";
-import { enrolmentTerm, paymentMethods } from "@/content/enrolment";
+import { paymentMethods } from "@/content/enrolment";
 
 const apiKey = process.env.RESEND_API_KEY;
 const from = process.env.EMAIL_FROM ?? `${site.name} <onboarding@resend.dev>`;
@@ -98,6 +98,7 @@ export async function sendEnrolmentStatus(e: {
   parentName: string;
   playerName: string;
   reference: string;
+  termName: string;
   status: "confirmed" | "waitlisted" | "declined" | "cancelled";
   sessions: string[];
 }) {
@@ -106,7 +107,7 @@ export async function sendEnrolmentStatus(e: {
     confirmed: {
       title: "Enrolment confirmed!",
       body: [
-        `${hi} ${escape(e.playerName)}'s place in ${escape(enrolmentTerm.name)} group training is confirmed.`,
+        `${hi} ${escape(e.playerName)}'s place for ${escape(e.termName)} is confirmed.`,
         `<strong>Sessions:</strong><br>${e.sessions.map(escape).join("<br>")}`,
         "Please bring non-marking shoes and a water bottle. See you on court!",
       ],
@@ -121,7 +122,7 @@ export async function sendEnrolmentStatus(e: {
     },
     cancelled: {
       title: "Enrolment cancelled",
-      body: [`${hi} ${escape(e.playerName)}'s enrolment for ${escape(enrolmentTerm.name)} has been cancelled. If this is unexpected, please contact us.`],
+      body: [`${hi} ${escape(e.playerName)}'s enrolment for ${escape(e.termName)} has been cancelled. If this is unexpected, please contact us.`],
     },
   }[e.status];
   await send(
@@ -135,6 +136,7 @@ export async function sendEnrolmentStatus(e: {
 export async function sendEnrolmentReceived(e: {
   /** Group reference shared by all children enrolled together. */
   reference: string;
+  termName: string;
   parentEmail: string;
   parentName: string;
   players: { name: string; totalCents: number | null; discountCents: number }[];
@@ -165,9 +167,9 @@ export async function sendEnrolmentReceived(e: {
 
   await send(
     e.parentEmail,
-    `Enrolment received: ${who} – ${enrolmentTerm.name} (${e.reference})`,
+    `Enrolment received: ${who} – ${e.termName} (${e.reference})`,
     layout("We've received your enrolment", [
-      `Hi ${escape(e.parentName.split(" ")[0] || "there")}, thanks for enrolling ${escape(who)} in ${escape(enrolmentTerm.name)} group training.`,
+      `Hi ${escape(e.parentName.split(" ")[0] || "there")}, thanks for enrolling ${escape(who)} for ${escape(e.termName)}.`,
       details,
       e.paid
         ? "We've received your payment. Our team will confirm the final session placement by email. Preferred sessions are subject to availability."
