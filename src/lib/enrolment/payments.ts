@@ -47,11 +47,12 @@ export async function confirmCardPayment(by: { reference?: string; orderId?: str
       const first = updated[0];
       await sendEnrolmentReceived({
         reference: first.group_ref ?? first.reference,
+        termName: first.term,
         parentEmail: first.email,
         parentName: first.parent_name,
         players: apps.map((a) => ({ name: a.player_name, totalCents: a.total_cents, discountCents: a.discount_cents })),
         program: programs.find((p) => p.id === first.program)?.name ?? first.program,
-        plan: plans.find((p) => p.id === first.plan)?.name ?? "",
+        plan: plans.find((p) => p.id === first.plan)?.name ?? (first.program === "camp" ? "Holiday camp" : ""),
         sessions: first.sessions.map(sessionLabel),
         totalCents: expected,
         paymentMethod: "card",

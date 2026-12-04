@@ -32,6 +32,7 @@ export async function updateApplication(_: FormState, fd: FormData): Promise<For
       parentName: data.parent_name,
       playerName: data.player_name,
       reference: data.reference,
+      termName: data.term,
       status,
       sessions: data.sessions.map(sessionLabel),
     });

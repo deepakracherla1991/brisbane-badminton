@@ -1,11 +1,14 @@
 import {
   advancedSession,
   kidsSessions,
+  maxPerWeek,
+  openTerms,
   paymentMethods,
   playerOptions,
   plans,
   priceFor,
   uploadLimits,
+  terms,
   type PaymentMethodId,
   type ProgramId,
 } from "@/content/enrolment";
@@ -22,6 +25,7 @@ export type ChildInput = {
 };
 
 export type EnrolmentInput = {
+  termId: string;
   program: ProgramId | "";
   planId: string;
   sessions: string[];
@@ -37,6 +41,7 @@ export type EnrolmentInput = {
 };
 
 export const emptyEnrolment: EnrolmentInput = {
+  termId: "",
   program: "",
   planId: "",
   sessions: [],
@@ -73,15 +78,27 @@ export const plansFor = (program: ProgramId | "") => plans.filter((p) => program
 export function validateStep(step: number, v: EnrolmentInput): Errors {
   const e: Errors = {};
   if (step === 0) {
+    const term = openTerms.find((t) => t.id === v.termId);
+    if (!term) e.termId = "Choose a term that's open for enrolment.";
     if (!v.program) e.program = "Choose a program.";
+    if (v.program === "camp") {
+      const weeks = term?.camps ?? [];
+      if (!weeks.length) e.sessions = "There are no holiday camps listed for this term yet.";
+      else if (!v.sessions.length || v.sessions.some((id) => !weeks.some((w) => w.id === id))) e.sessions = "Choose at least one camp week.";
+    }
     if (v.program === "kids") {
       const plan = plans.find((p) => p.id === v.planId && p.programs.includes("kids"));
       if (!plan) e.planId = "Choose a training plan.";
       const valid = v.sessions.filter((id) => kidsSessions.some((s) => s.id === id && s.status !== "full"));
       if (valid.length !== v.sessions.length) e.sessions = "One of the selected sessions is no longer available.";
-      else if (plan && valid.length < plan.minSessions)
-        e.sessions = `The ${plan.name} includes ${plan.minSessions} lessons a week. Choose at least ${plan.minSessions} sessions.`;
       else if (!valid.length) e.sessions = "Choose at least one session.";
+      else if (plan && plan.perWeek != null && valid.length !== plan.perWeek) {
+        const max = maxPerWeek(plan.id);
+        e.sessions =
+          max != null && valid.length > max
+            ? `This plan allows up to ${max} session${max === 1 ? "" : "s"} a week. For more, choose the Elite Plan.`
+            : `The ${plan.name} includes ${plan.perWeek} session${plan.perWeek === 1 ? "" : "s"} a week. Choose exactly ${plan.perWeek}.`;
+      }
     }
     if (v.program === "trial") {
       if (v.sessions.length !== 1 || !kidsSessions.some((s) => s.id === v.sessions[0] && s.status !== "full"))
@@ -129,7 +146,7 @@ export function validateAll(v: EnrolmentInput): Errors {
 
 /** Plan and sessions forced to match the program. */
 export function normaliseSelection(v: Pick<EnrolmentInput, "program" | "planId" | "sessions">) {
-  const planId = v.program === "advanced" ? "advanced-squad" : v.program === "trial" ? null : v.planId;
+  const planId = v.program === "advanced" ? "advanced-squad" : v.program === "trial" || v.program === "camp" ? null : v.planId;
   const sessions = v.program === "advanced" ? [advancedSession.id] : v.sessions;
   return { planId, sessions };
 }
@@ -138,11 +155,11 @@ export function normaliseSelection(v: Pick<EnrolmentInput, "program" | "planId" 
  * Price for each child. `existingSiblings` is how many of the family's children are already
  * enrolled this term, so the family discount continues from there (2nd child, 3rd child…).
  */
-export function priceChildren(program: ProgramId | "", planId: string | null, count: number, existingSiblings: number) {
+export function priceChildren(program: ProgramId | "", planId: string | null, count: number, existingSiblings: number, campWeeks = 0) {
   if (!program) return null;
   const rows = Array.from({ length: count }, (_, i) => {
     const siblingOrder = Math.min(3, existingSiblings + i + 1);
-    const p = priceFor(program, planId, siblingOrder);
+    const p = priceFor(program, planId, siblingOrder, campWeeks);
     return p ? { siblingOrder, base: p.base, discount: p.discount, total: p.total } : null;
   });
   if (rows.some((r) => !r)) return null;
@@ -155,5 +172,10 @@ export function priceChildren(program: ProgramId | "", planId: string | null, co
 export function sessionLabel(id: string) {
   if (id === advancedSession.id) return `${advancedSession.day} ${advancedSession.time} | ${advancedSession.level}`;
   const s = kidsSessions.find((k) => k.id === id);
-  return s ? `${s.day} ${s.time} | ${s.level}` : id;
+  if (s) return `${s.day} ${s.time} | ${s.level}`;
+  for (const t of terms) {
+    const camp = t.camps.find((c) => c.id === id);
+    if (camp) return `Holiday camp ${camp.label}`;
+  }
+  return id;
 }

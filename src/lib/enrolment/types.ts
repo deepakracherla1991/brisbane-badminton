@@ -7,7 +7,7 @@ export type Application = {
   created_at: string;
   user_id: string | null;
   term: string;
-  program: "kids" | "advanced" | "trial";
+  program: "kids" | "advanced" | "trial" | "camp";
   plan: string | null;
   sessions: string[];
   invited_by_coach: boolean | null;
