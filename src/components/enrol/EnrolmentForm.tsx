@@ -42,7 +42,8 @@ import { createClient } from "@/lib/supabase/client";
 import { addChild, submitEnrolment, type SubmitResult } from "@/app/academy/enrol/actions";
 import type { Student } from "@/lib/portal/types";
 
-const DRAFT_KEY = "bb-enrol-draft-v2";
+const DRAFT_KEY = "bb-enrol-draft-v3";
+const sessionDays = [...new Set(kidsSessions.map((s) => s.day))];
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-AU", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
 
 const input =
@@ -163,6 +164,7 @@ export function EnrolmentForm({
   const [result, setResult] = useState<Extract<SubmitResult, { ok: true }> | null>(null);
   const [website, setWebsite] = useState("");
   const [planNotice, setPlanNotice] = useState<string | null>(null);
+  const [day, setDay] = useState("");
   const [adding, setAdding] = useState(students.length === 0);
   const [newChild, setNewChild] = useState({ name: "", dob: "", gender: "" });
   const [addError, setAddError] = useState<string | null>(null);
@@ -387,7 +389,7 @@ export function EnrolmentForm({
     );
   }
 
-  const kidsPlanOptions = plansFor("kids").map((p) => ({ value: p.id, label: `${p.name} – ${money(p.priceCents)}${p.family === "double" ? " total" : "/term"}` }));
+  const kidsPlanOptions = plansFor("kids").map((p) => ({ value: p.id, label: `${p.name} – ${money(p.priceCents)}/term` }));
 
   return (
     <div ref={topRef} className="scroll-mt-24">
@@ -518,16 +520,39 @@ export function EnrolmentForm({
                     {v.program === "trial"
                       ? "Choose one session to try."
                       : plan?.perWeek != null
-                        ? `Your plan includes ${plan.perWeek} session${plan.perWeek === 1 ? "" : "s"} a week. Tick ${plan.perWeek === 1 ? "the session" : `${plan.perWeek} sessions`} you'd like${plan.family ? ". Tick more or fewer and your plan and price update automatically" : ""}. Final placement is subject to availability and coach approval.`
-                        : "Tick every session you'd like to attend. Final placement is subject to availability and coach approval."}
+                        ? `Choose a day, then tick the session. Your plan includes ${plan.perWeek} session${plan.perWeek === 1 ? "" : "s"} a week${plan.family ? ". Tick more or fewer and your plan and price update automatically (4 or more = Elite Plan)" : ""}. Final placement is subject to availability and coach approval.`
+                        : "Choose a day, then tick every session you'd like to attend. Final placement is subject to availability and coach approval."}
                   </p>
                   {planNotice && (
                     <p role="status" className="mt-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
                       {planNotice}
                     </p>
                   )}
+                  {/* Day picker: choosing a day shows only that day's available sessions. */}
+                  <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Choose a day">
+                    {sessionDays.map((d) => {
+                      const available = kidsSessions.some((s) => s.day === d && s.status !== "full");
+                      const picked = kidsSessions.filter((s) => s.day === d && v.sessions.includes(s.id)).length;
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          disabled={!available}
+                          onClick={() => setDay(d)}
+                          aria-pressed={day === d}
+                          className={`rounded-full border px-4 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                            day === d ? "border-brand bg-brand text-white" : picked ? "border-brand/60 bg-brand/10 text-white" : "border-line text-zinc-300 hover:border-white/40"
+                          }`}
+                        >
+                          {d}
+                          {!available ? " · Full" : picked ? ` ✓${picked > 1 ? picked : ""}` : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!day && <p className="mt-3 text-sm text-zinc-400">Choose a day to see its sessions.</p>}
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {kidsSessions.map((s) => {
+                    {kidsSessions.filter((s) => s.day === day && s.status !== "full").map((s) => {
                       const checked = v.sessions.includes(s.id);
                       const full = s.status === "full";
                       return (
@@ -560,6 +585,23 @@ export function EnrolmentForm({
                       );
                     })}
                   </div>
+                  {v.sessions.length > 0 && (
+                    <div className="mt-4">
+                      <p className="text-xs uppercase tracking-widest text-zinc-500">Selected ({v.sessions.length})</p>
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {kidsSessions
+                          .filter((s) => v.sessions.includes(s.id))
+                          .map((s) => (
+                            <li key={s.id} className="inline-flex items-center gap-1 rounded-full border border-brand/50 bg-brand/10 py-1 pl-3 pr-1 text-sm text-white">
+                              {s.day} {s.time}
+                              <button type="button" onClick={() => toggleSession(s.id, true)} aria-label={`Remove ${s.day} ${s.time}`} className="rounded-full p-1 text-zinc-300 hover:bg-white/10 hover:text-white">
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  )}
                   {errors.sessions && <p className="mt-2 text-sm text-red-300">{errors.sessions}</p>}
                 </fieldset>
               )}
@@ -572,7 +614,7 @@ export function EnrolmentForm({
                       {advancedSession.day} · {advancedSession.time}
                     </p>
                     <p className="text-sm text-zinc-400">
-                      Advanced Squad – {money(plans.find((p) => p.id === "advanced-squad")?.priceCents ?? 0)}/term · {term.weeks} lessons
+                      Advanced Squad – {money(plans.find((p) => p.id === "advanced-squad")?.priceCents ?? 0)}/term · 10 lessons · Invite only
                     </p>
                   </div>
                   <fieldset>
