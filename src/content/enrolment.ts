@@ -92,7 +92,7 @@ export const nextTerm = (term: Term) => terms[terms.findIndex((t) => t.id === te
 export const campPricePerWeekCents: number | null = null;
 
 export const programStructure = [
-  "Term programs follow the Queensland school terms (9–11 weeks)",
+  "Term programs follow the Queensland school terms",
   "Each lesson is 2 hours",
   "Foundation Plan: 1 lesson per week for the whole term",
   "About 4–6 students per coach where possible",
@@ -134,7 +134,7 @@ export type Plan = {
    * Plans in the same family switch automatically when the parent ticks more or fewer sessions
    * (e.g. 1 a week = Foundation, 2 = Development, 3 = Performance).
    */
-  family?: "term" | "double";
+  family?: "term";
   /** Family discount applies (Foundation Plan and above, not Starter or other offers). */
   familyDiscount: boolean;
   badge?: string;
@@ -145,17 +145,22 @@ export const plans: Plan[] = [
   { id: "foundation", name: "Foundation Plan", priceCents: 42500, summary: "10 lessons · 1 lesson per week", programs: ["kids"], perWeek: 1, family: "term", familyDiscount: true, badge: "Most popular" },
   { id: "development", name: "Development Plan", priceCents: 75000, summary: "20 lessons · 2 lessons per week", programs: ["kids"], perWeek: 2, family: "term", familyDiscount: true },
   { id: "performance", name: "Performance Plan", priceCents: 95000, summary: "30 lessons · 3 lessons per week", programs: ["kids"], perWeek: 3, family: "term", familyDiscount: true },
-  { id: "elite", name: "Elite Plan", priceCents: 110000, summary: "Up to 70 training sessions · Choose as many sessions as you like", programs: ["kids"], perWeek: null, familyDiscount: true },
-  { id: "double-foundation", name: "Double Term Foundation", priceCents: 80000, summary: "20 lessons across Term 4 & Term 1 2027 · 1 lesson per week · Save $50", programs: ["kids"], perWeek: 1, family: "double", familyDiscount: false, badge: "Save $50" },
-  { id: "double-development", name: "Double Term Development", priceCents: 140000, summary: "40 lessons across Term 4 & Term 1 2027 · 2 lessons per week · Save $100", programs: ["kids"], perWeek: 2, family: "double", familyDiscount: false, badge: "Save $100" },
+  { id: "elite", name: "Elite Plan", priceCents: 110000, summary: "Up to 70 training sessions · 4 or more sessions per week", programs: ["kids"], perWeek: null, family: "term", familyDiscount: true },
   { id: "advanced-squad", name: "Advanced Squad", priceCents: 52500, summary: "10 lessons · Thursday 7:00pm – 9:00pm · Invite only", programs: ["advanced"], perWeek: 1, familyDiscount: true },
 ];
 
-/** The plan in the same family that includes `count` sessions a week, if there is one. */
+/**
+ * The plan in the same family for `count` sessions a week:
+ * 1 = Foundation, 2 = Development, 3 = Performance, 4 or more = Elite.
+ */
 export function planForSessionCount(planId: string, count: number) {
   const current = plans.find((p) => p.id === planId);
-  if (!current?.family) return null;
-  return plans.find((p) => p.family === current.family && p.perWeek === count) ?? null;
+  if (!current?.family || count < 1) return null;
+  const family = plans.filter((p) => p.family === current.family);
+  const exact = family.find((p) => p.perWeek === count);
+  if (exact) return exact;
+  const maxFixed = Math.max(...family.map((p) => p.perWeek ?? 0));
+  return count > maxFixed ? (family.find((p) => p.perWeek == null) ?? null) : null;
 }
 
 /** Largest weekly session count available in a plan's family. */
@@ -203,18 +208,9 @@ export const bankDetails = {
 /** Bank transfer reference: student name + term. */
 export const paymentReference = (playerName: string, term: Term = enrolmentTerm) => `${playerName.trim() || "Student Name"} ${term.shortName}`;
 
-/** Plan description for a term, e.g. "9 lessons · 1 lesson per week". */
-export function planSummary(plan: Plan, term: Term) {
-  const lessons = (n: number) => `${n} lesson${n === 1 ? "" : "s"}`;
-  if (plan.family === "double") {
-    const next = nextTerm(term);
-    const weeks = term.weeks + (next?.weeks ?? 0);
-    return `${lessons(weeks * (plan.perWeek ?? 1))} across ${term.name.replace(", ", " ")}${next ? ` & ${next.name.replace(", ", " ")}` : ""} · ${plan.perWeek} per week · ${plan.badge ?? ""}`.replace(/ · $/, "");
-  }
-  if (plan.id === "foundation" || plan.id === "development" || plan.id === "performance" || plan.id === "advanced-squad") {
-    const base = `${lessons(term.weeks * (plan.perWeek ?? 1))} · ${plan.perWeek} lesson${plan.perWeek === 1 ? "" : "s"} per week`;
-    return plan.id === "advanced-squad" ? `${base} · Thursday 7:00pm – 9:00pm · Invite only` : base;
-  }
+/** Plan description, e.g. "10 lessons · 1 lesson per week". Lesson counts are fixed per plan. */
+export function planSummary(plan: Plan, _term?: Term) {
+  void _term;
   return plan.summary;
 }
 
