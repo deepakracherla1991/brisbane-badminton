@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/portal/auth";
+import { requireParent } from "@/lib/portal/auth";
 import { getFamily } from "@/lib/enrolment/family";
 import { EnrolmentForm } from "@/components/enrol/EnrolmentForm";
 import { isSquareConfigured } from "@/lib/square";
@@ -8,7 +8,7 @@ import { isAdminClientConfigured } from "@/lib/supabase/admin";
 export const metadata: Metadata = { title: "Trials & camps" };
 
 export default async function CampsPage() {
-  const profile = await requireUser("/portal/camps");
+  const profile = await requireParent("/portal/camps");
   const family = await getFamily(profile.id);
   const member = { name: profile.full_name, email: profile.email, phone: profile.phone ?? "", emergency: profile.emergency_contact ?? "", suburb: profile.suburb ?? "" };
 

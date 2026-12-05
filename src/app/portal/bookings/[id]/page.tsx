@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarX2, ChevronLeft, CreditCard, RefreshCcw, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { requireUser } from "@/lib/portal/auth";
+import { requireParent } from "@/lib/portal/auth";
 import { classTime, formatPrice, formatTime } from "@/lib/portal/format";
 import { isSquareConfigured } from "@/lib/square";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
@@ -41,7 +41,7 @@ type Adjustment = { class_id: string; session_date: string; cancelled: number; m
 
 export default async function ManageBookingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const profile = await requireUser(`/portal/bookings/${id}`);
+  const profile = await requireParent(`/portal/bookings/${id}`);
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("bookings")

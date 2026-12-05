@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { requireUser } from "@/lib/portal/auth";
+import { requireParent } from "@/lib/portal/auth";
 import { termDates } from "@/lib/portal/format";
 import { isSquareConfigured } from "@/lib/square";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
@@ -13,7 +13,7 @@ import type { AcademyClass, Student } from "@/lib/portal/types";
 export const metadata: Metadata = { title: "Book classes" };
 
 export default async function BookPage({ searchParams }: { searchParams: Promise<{ child?: string }> }) {
-  const profile = await requireUser("/portal/book");
+  const profile = await requireParent("/portal/book");
   const { child } = await searchParams;
   const supabase = await createClient();
 

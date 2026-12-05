@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
-import { requireUser } from "@/lib/portal/auth";
+import { requireParent } from "@/lib/portal/auth";
 import { ageFromDob } from "@/lib/portal/format";
 import { ActionForm, SubmitButton } from "@/components/portal/forms";
 import { StudentFields } from "@/components/portal/StudentFields";
@@ -10,7 +10,7 @@ import type { Student } from "@/lib/portal/types";
 export const metadata: Metadata = { title: "Family" };
 
 export default async function StudentsPage() {
-  const profile = await requireUser("/portal/students");
+  const profile = await requireParent("/portal/students");
   const supabase = await createClient();
   const { data: students } = await supabase
     .from("students")
