@@ -485,7 +485,7 @@ cross join (values
   ('kids', 'Sunday Multi-Level', 'Multi-Level Training (All Levels)', '{}', 'All levels welcome.', 0, '10:00', '12:00', false)
 ) as c(program, name, level, levels, description, dow, st, et, invite)
 where t.starts_on >= '2027-01-01'
-  and not exists (select 1 from public.classes x where x.term_id = t.id);
+  and not exists (select 1 from public.classes x where x.term_id = t.id and x.day_of_week = c.dow and x.start_time = c.st::time);
 
 -- ---------------------------------------------------------------------------
 -- Automatic waitlist promotion only applies to older per-class enrolments.

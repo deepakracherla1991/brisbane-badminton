@@ -85,7 +85,7 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 - **Bookings**: review receipts, approve, part paid, reject, refund, cancel, move a waitlisted booking into its classes, staff notes, full history (audit log).
 - **Families**: family order for sibling discounts and Advanced Squad invites.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql` in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 Not built yet (spec phases 3–5): make-ups, attendance, reminders, automatic waitlist offers, holiday camp packages.
 

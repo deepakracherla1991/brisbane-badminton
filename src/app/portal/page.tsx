@@ -176,7 +176,7 @@ export default async function PortalHome() {
         </div>
       )}
 
-      {unpaid.length > 0 && (
+      {unpaidTotal > 0 && (
         <div className="card border-brand/40 bg-brand/5 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <CreditCard className="h-5 w-5 text-brand-300" aria-hidden="true" /> {formatPrice(unpaidTotal)} awaiting payment
