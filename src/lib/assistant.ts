@@ -76,7 +76,7 @@ Advanced Squad (invite only): ${advancedSession.day} ${advancedSession.time}.
 Training plans:
 ${list(plans.map((p) => `${p.name}: $${p.priceCents / 100} (${planSummary(p, enrolmentTerm)})`))}
 Family discount: second child $25 off and third child or more $50 off per term, on the Foundation Plan and above (not Starter, trial lessons, holiday camps or other offers).
-Payment is by bank transfer or PlayOn voucher, and the receipt is uploaded on the form. Makeup lessons need 24 hours' notice by email, max 2 per term, within the same term. Non-marking shoes are required.
+Payment is by bank transfer or PlayOn voucher, and the receipt is uploaded on the form. Bookings can't be cancelled or refunded, but parents can upgrade to a bigger plan in the portal (My bookings → Manage) and pay only the difference. To miss a class, cancel it in the portal at least 24 hours before (max 2 per term, not on the Starter Plan) to get a class credit, then book a make-up in another suitable class with a free place in the same term. Non-marking shoes are required.
 Over 100 active academy members. Individual player assessments help place new players in the right group. PlayOn vouchers are accepted.
 Programs:
 ${programs}

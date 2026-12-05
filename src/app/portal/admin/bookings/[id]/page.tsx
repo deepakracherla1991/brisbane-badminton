@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
-import { classTime, formatPrice } from "@/lib/portal/format";
+import { classTime, formatPrice, formatTime } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { updateBooking } from "../../booking-actions";
-import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, type Booking } from "@/lib/booking/types";
+import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, shortDate, type Booking } from "@/lib/booking/types";
 import type { AcademyClass } from "@/lib/portal/types";
 
 export const metadata: Metadata = { title: "Booking" };
@@ -18,6 +18,8 @@ type Detail = Booking & {
   terms: { name: string };
   enrolments: { id: string; status: string; classes: Pick<AcademyClass, "id" | "name" | "day_of_week" | "start_time" | "end_time" | "capacity"> }[];
 };
+
+type CreditRow = { id: string; missed_on: string; makeup_on: string | null; missed: { name: string; start_time: string } | null; makeup: { name: string; start_time: string } | null };
 
 type AuditRow = { id: number; action: string; reason: string | null; created_at: string; profiles: { full_name: string } | null };
 
@@ -57,7 +59,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
     .eq("id", id)
     .maybeSingle<Detail>();
   if (!b) notFound();
-  const [files, { data: history }] = await Promise.all([
+  const [files, { data: history }, { data: credits }] = await Promise.all([
     Promise.all(
       b.files.map(async (path) => {
         const { data } = await supabase.storage.from("enrolment-uploads").createSignedUrl(path, 60 * 30);
@@ -65,6 +67,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
       }),
     ),
     supabase.from("audit_log").select("id, action, reason, created_at, profiles(full_name)").eq("entity", "booking").eq("entity_id", b.id).order("created_at", { ascending: false }).returns<AuditRow[]>(),
+    supabase.from("class_credits").select("id, missed_on, makeup_on, missed:classes!class_credits_class_id_fkey(name, start_time), makeup:classes!class_credits_makeup_class_id_fkey(name, start_time)").eq("booking_id", b.id).order("missed_on").returns<CreditRow[]>(),
   ]);
   const open = !["cancelled", "expired", "completed"].includes(b.status);
 
@@ -152,6 +155,26 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
           {["paid", "part_paid"].includes(b.payment_status) && <Action id={b.id} action="refund" label="Record refund" note="Reason (required)" variant="danger" confirm="Record this booking as refunded?" />}
           <Action id={b.id} action="cancel" label="Cancel booking" note="Reason (required)" variant="danger" confirm="Cancel this booking and release the places?" />
           <Action id={b.id} action="note" label="Add staff note" note="Note" />
+        </section>
+      )}
+
+      {(credits ?? []).length > 0 && (
+        <section className="card p-5 text-sm">
+          <h2 className="text-lg font-bold">Class credits & make-ups</h2>
+          <ul className="mt-3 space-y-1 text-zinc-300">
+            {(credits ?? []).map((c) => (
+              <li key={c.id}>
+                Missed {shortDate(c.missed_on)} {c.missed ? `· ${c.missed.name}` : ""} →{" "}
+                {c.makeup_on ? (
+                  <span className="text-emerald-300">
+                    make-up {shortDate(c.makeup_on)} {c.makeup ? `· ${formatTime(c.makeup.start_time)} ${c.makeup.name}` : ""}
+                  </span>
+                ) : (
+                  <span className="text-zinc-500">credit not used yet</span>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

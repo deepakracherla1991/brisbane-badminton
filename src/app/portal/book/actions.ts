@@ -111,13 +111,3 @@ export async function setChildLevel(studentId: string, level: string): Promise<{
   revalidatePath("/portal", "layout");
   return { ok: true };
 }
-
-/** Parent cancels an unpaid booking (frees the places). */
-export async function cancelMyBooking(_: unknown, fd: FormData): Promise<{ error?: string; success?: string } | null> {
-  await requireUser("/portal");
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("cancel_booking", { p_booking_id: String(fd.get("id") ?? "") });
-  if (error) return { error: error.message };
-  revalidatePath("/portal", "layout");
-  return { success: "Booking cancelled." };
-}

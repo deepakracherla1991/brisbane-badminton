@@ -124,3 +124,36 @@ export function quote(plan: Pick<Plan, "price_cents" | "early_bird" | "sibling_d
 
 /** Today's date in Brisbane, as YYYY-MM-DD. */
 export const brisbaneToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Brisbane" });
+
+export type ClassCredit = {
+  id: string;
+  booking_id: string;
+  student_id: string;
+  term_id: string;
+  class_id: string;
+  missed_on: string;
+  makeup_class_id: string | null;
+  makeup_on: string | null;
+  created_at: string;
+  used_at: string | null;
+};
+
+/** Dates (YYYY-MM-DD) between from and to, inclusive, that fall on a weekday (0 = Sunday). */
+export function sessionDates(from: string, to: string, dayOfWeek: number) {
+  const out: string[] = [];
+  const d = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + ((dayOfWeek - d.getUTCDay() + 7) % 7));
+  for (; d <= end; d.setUTCDate(d.getUTCDate() + 7)) out.push(d.toISOString().slice(0, 10));
+  return out;
+}
+
+/** When a session starts (Brisbane is UTC+10 all year). */
+export const sessionStart = (date: string, startTime: string) => new Date(`${date}T${startTime.slice(0, 5)}:00+10:00`);
+
+/** "Mon 3 Feb". */
+export const shortDate = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Hours of notice needed to cancel a class or change a make-up. */
+export const CANCEL_NOTICE_HOURS = 24;

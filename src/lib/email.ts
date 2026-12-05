@@ -159,7 +159,7 @@ const ACADEMY_INBOX = process.env.ACADEMY_NOTIFY_EMAIL ?? site.contact.email;
 
 /** Booking pending / received / paid / waiting list: email the parent (and the academy for new bookings). */
 export async function sendBookingEmail(b: {
-  kind: "received" | "paid" | "waitlisted" | "approved" | "rejected";
+  kind: "received" | "paid" | "waitlisted" | "approved" | "rejected" | "upgraded";
   to: string;
   parentName: string;
   childName: string;
@@ -181,10 +181,11 @@ export async function sendBookingEmail(b: {
     paid: { subject: `Booking confirmed: ${b.childName} – ${b.reference}`, title: "Payment received, you're booked in!", lead: `Thanks! We've received your card payment and ${s(b.childName)} is booked in.` },
     waitlisted: { subject: `Waiting list: ${b.childName} – ${b.reference}`, title: "You're on the waiting list", lead: `A class you chose is full, so ${s(b.childName)} is on the waiting list. No payment is taken until a place is offered and accepted.` },
     approved: { subject: `Payment approved: ${b.childName} – ${b.reference}`, title: "Payment approved, you're booked in!", lead: `We've checked your payment and ${s(b.childName)}'s booking is confirmed.` },
+    upgraded: { subject: `Booking upgraded: ${b.childName} – ${b.reference}`, title: "Booking upgraded", lead: `${s(b.childName)}'s booking is now the ${s(b.planName)}.${b.note ? ` ${escape(b.note)}` : ""}` },
     rejected: { subject: `Payment needs attention: ${b.reference}`, title: "We couldn't verify your payment", lead: `We couldn't match the payment for ${s(b.childName)}'s booking.${b.note ? ` Note from the academy: ${escape(b.note)}` : ""} Please reply to this email or call us.` },
   }[b.kind];
   await send(b.to, copy.subject, layout(copy.title, [`Hi ${escape(b.parentName.split(" ")[0] || "there")},`, copy.lead, details], { label: "View my bookings", url: `${b.origin}/portal` }));
-  if (b.kind === "received" || b.kind === "paid" || b.kind === "waitlisted") {
-    await send(ACADEMY_INBOX, `New booking ${b.reference}: ${b.childName} (${b.planName})`, layout(`New booking: ${b.childName}`, [`Parent: ${escape(b.parentName)} (${escape(b.to)})`, `Status: ${escape(copy.title)} · ${escape(method)}`, details], { label: "Open in admin", url: `${b.origin}/portal/admin/bookings` }));
+  if (b.kind === "received" || b.kind === "paid" || b.kind === "waitlisted" || b.kind === "upgraded") {
+    await send(ACADEMY_INBOX, `${b.kind === "upgraded" ? "Upgraded" : "New"} booking ${b.reference}: ${b.childName} (${b.planName})`, layout(`${b.kind === "upgraded" ? "Upgraded" : "New"} booking: ${b.childName}`, [`Parent: ${escape(b.parentName)} (${escape(b.to)})`, `Status: ${escape(copy.title)} · ${escape(method)}`, details], { label: "Open in admin", url: `${b.origin}/portal/admin/bookings` }));
   }
 }
