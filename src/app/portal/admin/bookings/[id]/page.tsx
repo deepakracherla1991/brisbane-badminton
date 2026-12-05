@@ -90,6 +90,30 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
         </div>
       </div>
 
+      {files.length > 0 && (
+        <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">
+          <span className="text-zinc-400">Check the receipt before approving:</span>
+          {files.map((f) => (
+            <a key={f.path} href={f.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-brand-300 hover:border-white/40 hover:text-white">
+              <FileText className="h-4 w-4" /> {f.name}
+            </a>
+          ))}
+          {b.voucher && <span className="text-zinc-300">PlayOn voucher <span className="font-mono text-white">{b.voucher}</span></span>}
+          <span className="text-zinc-300">Amount due {formatPrice(b.total_cents - b.paid_cents)}</span>
+        </div>
+      )}
+
+      {open && (
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {b.status === "waitlisted" && <Action id={b.id} action="place" label="Move into class" variant="primary" />}
+          {b.status !== "waitlisted" && b.payment_status !== "paid" && <Action id={b.id} action="approve" label="Approve payment & confirm" variant="primary" />}
+          {b.status !== "waitlisted" && b.payment_status !== "paid" && <Action id={b.id} action="part_paid" label="Record part payment" amount />}
+          {b.payment_status === "receipt_uploaded" && <Action id={b.id} action="reject" label="Can't verify payment" note="Note to the parent (required)" />}
+          {["paid", "part_paid"].includes(b.payment_status) && <Action id={b.id} action="refund" label="Record refund" note="Reason (required)" variant="danger" confirm="Record this booking as refunded?" />}
+          <Action id={b.id} action="cancel" label="Cancel booking" note="Reason (required)" variant="danger" confirm="Cancel this booking and release the places?" />
+          <Action id={b.id} action="note" label="Add staff note" note="Note" />
+        </section>
+      )}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card space-y-4 p-5 text-sm">
           <h2 className="text-lg font-bold">Classes</h2>
@@ -146,17 +170,6 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
         </section>
       </div>
 
-      {open && (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {b.status === "waitlisted" && <Action id={b.id} action="place" label="Move into class" variant="primary" />}
-          {b.status !== "waitlisted" && b.payment_status !== "paid" && <Action id={b.id} action="approve" label="Approve payment & confirm" variant="primary" />}
-          {b.status !== "waitlisted" && b.payment_status !== "paid" && <Action id={b.id} action="part_paid" label="Record part payment" amount />}
-          {b.payment_status === "receipt_uploaded" && <Action id={b.id} action="reject" label="Can't verify payment" note="Note to the parent (required)" />}
-          {["paid", "part_paid"].includes(b.payment_status) && <Action id={b.id} action="refund" label="Record refund" note="Reason (required)" variant="danger" confirm="Record this booking as refunded?" />}
-          <Action id={b.id} action="cancel" label="Cancel booking" note="Reason (required)" variant="danger" confirm="Cancel this booking and release the places?" />
-          <Action id={b.id} action="note" label="Add staff note" note="Note" />
-        </section>
-      )}
 
       {(credits ?? []).length > 0 && (
         <section className="card p-5 text-sm">

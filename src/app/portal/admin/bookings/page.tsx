@@ -112,7 +112,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
         </ul>
       ) : (
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-sm">
+        <table className="w-full min-w-[920px] text-left text-sm">
           <thead className="border-b border-line text-xs uppercase tracking-wider text-zinc-500">
             <tr>
               <th className="px-4 py-3 font-medium">Reference</th>
@@ -122,6 +122,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Payment</th>
               <th className="px-4 py-3 text-right font-medium">Amount</th>
+              <th className="px-4 py-3 font-medium"><span className="sr-only">Open</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -148,11 +149,23 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
                     <span className="block text-xs text-zinc-500">{b.payment_method}</span>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-white">{formatPrice(b.total_cents)}</td>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      href={`/portal/admin/bookings/${b.id}`}
+                      className={`inline-flex whitespace-nowrap rounded-full px-3.5 py-1.5 font-display text-xs font-semibold uppercase tracking-wider ${
+                        ["receipt_uploaded", "part_paid", "processing"].includes(b.payment_status) && !["cancelled", "expired"].includes(b.status)
+                          ? "bg-brand text-white hover:bg-brand-600"
+                          : "border border-white/25 text-white hover:bg-white/5"
+                      }`}
+                    >
+                      {["receipt_uploaded", "part_paid", "processing"].includes(b.payment_status) && !["cancelled", "expired"].includes(b.status) ? "Review & approve" : b.status === "waitlisted" ? "Place" : "Open"}
+                    </Link>
+                  </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={8} className="px-4 py-10 text-center text-zinc-400">
                   No bookings here.
                 </td>
               </tr>
