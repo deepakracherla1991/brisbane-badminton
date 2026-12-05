@@ -15,6 +15,7 @@ const PARENT_LINKS = [
 ];
 
 const ADMIN_LINKS = [
+  { href: "/portal/admin/today", label: "Today", hint: "Today's classes, changes, next 7 days" },
   { href: "/portal/admin/bookings", label: "Bookings", hint: "Payments, waiting list, changes" },
   { href: "/portal/admin/plans", label: "Plans", hint: "Prices, lessons, make-ups" },
   { href: "/portal/admin/families", label: "Families", hint: "Sibling order, squad invites" },

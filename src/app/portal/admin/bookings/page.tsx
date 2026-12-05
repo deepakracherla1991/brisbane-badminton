@@ -3,18 +3,9 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { formatPrice, formatTime } from "@/lib/portal/format";
-import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, shortDate, type Booking, type BookingTerm } from "@/lib/booking/types";
+import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, shortDate, CHANGE_LABELS, type Booking, type BookingTerm, type ChangeEntry } from "@/lib/booking/types";
 
 export const metadata: Metadata = { title: "Bookings" };
-
-type Change = { id: number; action: string; created_at: string; entity_id: string; after: { student?: string; class?: string; start_time?: string; date?: string; plan?: string; due_cents?: number } | null };
-
-const CHANGE_LABELS: Record<string, { label: string; tone: string }> = {
-  "credit.class_cancelled": { label: "Can't make it (credit)", tone: "text-amber-300" },
-  "credit.makeup_booked": { label: "Make-up booked", tone: "text-emerald-300" },
-  "credit.makeup_cancelled": { label: "Make-up cancelled", tone: "text-zinc-300" },
-  "booking.upgraded": { label: "Upgraded", tone: "text-sky-300" },
-};
 
 type Row = Booking & { students: { full_name: string }; profiles: { full_name: string; email: string } };
 
@@ -43,8 +34,8 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
   const [{ data }, { data: changes }] = await Promise.all([
     show === "changes" ? Promise.resolve({ data: [] as Row[] }) : query.returns<Row[]>(),
     show === "changes"
-      ? supabase.from("audit_log").select("id, action, created_at, entity_id, after").in("action", Object.keys(CHANGE_LABELS)).order("created_at", { ascending: false }).limit(200).returns<Change[]>()
-      : Promise.resolve({ data: [] as Change[] }),
+      ? supabase.from("audit_log").select("id, action, created_at, entity_id, after").in("action", Object.keys(CHANGE_LABELS)).order("created_at", { ascending: false }).limit(200).returns<ChangeEntry[]>()
+      : Promise.resolve({ data: [] as ChangeEntry[] }),
   ]);
   const changeIds = [...new Set((changes ?? []).map((c) => c.entity_id))];
   const { data: changeBookings } = changeIds.length
