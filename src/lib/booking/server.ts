@@ -35,11 +35,13 @@ export async function confirmBookingPayment(by: { reference?: string; orderId?: 
   q = by.reference ? q.eq("reference", by.reference) : q.eq("square_order_id", by.orderId ?? "");
   const { data: b } = await q.maybeSingle<BookingWithJoins>();
   if (!b) return { state: "not-found", booking: null };
-  if (b.payment_method !== "card" || !b.square_order_id) return { state: "not-card", booking: b };
+  // Card payments: the original booking, or the balance after an upgrade.
+  if (!b.square_order_id) return { state: "not-card", booking: b };
   if (b.payment_status === "paid") return { state: "paid", booking: b };
 
   try {
-    const result = await checkOrderPaid(b.square_order_id, b.total_cents);
+    const due = b.total_cents - b.paid_cents;
+    const result = await checkOrderPaid(b.square_order_id, due);
     if (!result.paid) return { state: "unpaid", booking: b };
     const seatsHeld = b.enrolments.some((e) => e.status === "enrolled");
     const { data: updated } = await db
@@ -57,7 +59,7 @@ export async function confirmBookingPayment(by: { reference?: string; orderId?: 
       .select("*")
       .returns<Booking[]>();
     if (updated?.length) {
-      await db.from("audit_log").insert({ actor_id: null, action: "payment.square_paid", entity: "booking", entity_id: b.id, after: { payment_id: result.paymentId, amount: b.total_cents } });
+      await db.from("audit_log").insert({ actor_id: null, action: "payment.square_paid", entity: "booking", entity_id: b.id, after: { payment_id: result.paymentId, amount: due } });
       await sendBookingEmail({
         kind: "paid",
         to: b.profiles.email,

@@ -4,15 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/portal/auth";
 import { classTime, formatPrice } from "@/lib/portal/format";
 import { PaymentBadge, StatusBadge } from "@/components/portal/badges";
-import { WithdrawButton } from "@/components/portal/WithdrawButton";
 import { ButtonLink } from "@/components/ui";
 import { site } from "@/content/site";
 import type { AcademyClass, Enrolment, Student, Term } from "@/lib/portal/types";
 import { plans } from "@/content/enrolment";
 import { PAYMENT_LABELS, STATUS_LABELS, statusClass, type Application } from "@/lib/enrolment/types";
 import { ACTIVE_BOOKING, BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, type Booking } from "@/lib/booking/types";
-import { ActionForm, SubmitButton } from "@/components/portal/forms";
-import { cancelMyBooking } from "./book/actions";
 
 type FamilyBooking = Booking & {
   students: { full_name: string };
@@ -22,7 +19,8 @@ type FamilyBooking = Booking & {
 
 function BookingCard({ booking: b }: { booking: FamilyBooking }) {
   const places = b.enrolments.filter((e) => e.status !== "withdrawn" || !ACTIVE_BOOKING.includes(b.status));
-  const canCancel = ["pending_payment", "reserved", "waitlisted", "offered"].includes(b.status) && !["paid", "part_paid"].includes(b.payment_status);
+  const canManage = ["reserved", "confirmed"].includes(b.status);
+  const owing = canManage && b.payment_status === "pending" && b.total_cents > b.paid_cents;
   return (
     <li className="card p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -48,14 +46,12 @@ function BookingCard({ booking: b }: { booking: FamilyBooking }) {
             {b.early_bird_cents + b.sibling_cents > 0 && ` after ${formatPrice(b.early_bird_cents + b.sibling_cents)} discounts`} · Ref{" "}
             <span className="font-mono text-zinc-300">{b.reference}</span>
           </p>
+          {owing && <p className="mt-1 text-sm font-medium text-amber-300">{formatPrice(b.total_cents - b.paid_cents)} still to pay for your upgrade</p>}
         </div>
-        {canCancel && (
-          <ActionForm action={cancelMyBooking} confirm={`Cancel ${b.students.full_name}'s ${b.plan_name} booking? Their places will be released.`}>
-            <input type="hidden" name="id" value={b.id} />
-            <SubmitButton variant="danger" pendingText="Cancelling…" className="!px-3.5 !py-1.5 !text-xs">
-              Cancel booking
-            </SubmitButton>
-          </ActionForm>
+        {canManage && (
+          <Link href={`/portal/bookings/${b.id}`} className="inline-flex shrink-0 items-center justify-center rounded-full border border-white/25 px-4 py-2 font-display text-xs font-semibold uppercase tracking-wider text-white hover:border-white hover:bg-white/5">
+            Manage · upgrade · make-ups
+          </Link>
         )}
       </div>
     </li>
@@ -260,7 +256,6 @@ export default async function PortalHome() {
                       {r.classes.coach ? ` · Coach ${r.classes.coach}` : ""}
                     </p>
                   </div>
-                  <WithdrawButton enrolmentId={r.id} label={`${r.students.full_name} – ${label}`} waitlisted={r.status === "waitlisted"} />
                 </li>
               );
             })}

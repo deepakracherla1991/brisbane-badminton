@@ -10,7 +10,9 @@ import { AdminWithdrawButton } from "@/components/portal/AdminWithdrawButton";
 import { ActionForm, SubmitButton } from "@/components/portal/forms";
 import { deleteClass } from "../../actions";
 import type { AcademyClass, Enrolment, Profile, Student, Term } from "@/lib/portal/types";
-import { BOOKING_PAYMENT_LABELS, type BookingPayment } from "@/lib/booking/types";
+import { BOOKING_PAYMENT_LABELS, brisbaneToday, shortDate, type BookingPayment } from "@/lib/booking/types";
+
+type SessionChange = { id: string; missed_on: string; students: { full_name: string } };
 
 export const metadata: Metadata = { title: "Class roster" };
 
@@ -31,7 +33,8 @@ export default async function ClassAdminPage({
   const { created } = await searchParams;
   const supabase = await createClient();
 
-  const [{ data: cls }, { data: terms }, { data: roster }] = await Promise.all([
+  const today = brisbaneToday();
+  const [{ data: cls }, { data: terms }, { data: roster }, { data: away }, { data: makeups }] = await Promise.all([
     supabase.from("classes").select("*").eq("id", id).maybeSingle<AcademyClass>(),
     supabase.from("terms").select("*").order("starts_on", { ascending: false }).returns<Term[]>(),
     supabase
@@ -40,6 +43,8 @@ export default async function ClassAdminPage({
       .eq("class_id", id)
       .order("created_at")
       .returns<RosterRow[]>(),
+    supabase.from("class_credits").select("id, missed_on, students(full_name)").eq("class_id", id).gte("missed_on", today).order("missed_on").returns<SessionChange[]>(),
+    supabase.from("class_credits").select("id, makeup_on, students(full_name)").eq("makeup_class_id", id).gte("makeup_on", today).order("makeup_on").returns<(Omit<SessionChange, "missed_on"> & { makeup_on: string })[]>(),
   ]);
   if (!cls) notFound();
 
@@ -141,6 +146,27 @@ export default async function ClassAdminPage({
               <p className="px-5 py-6 text-zinc-400">No one is waiting. Waiting-list bookings are moved into the class from their booking page.</p>
             )}
           </section>
+
+          {((away ?? []).length > 0 || (makeups ?? []).length > 0) && (
+            <section className="card">
+              <h2 className="border-b border-line px-5 py-4 text-xl font-bold">Upcoming changes</h2>
+              <ul className="divide-y divide-line text-sm">
+                {[
+                  ...(away ?? []).map((a) => ({ id: a.id, date: a.missed_on, name: a.students.full_name, kind: "away" as const })),
+                  ...(makeups ?? []).map((m) => ({ id: m.id, date: m.makeup_on, name: m.students.full_name, kind: "makeup" as const })),
+                ]
+                  .sort((x, y) => x.date.localeCompare(y.date))
+                  .map((c) => (
+                    <li key={`${c.kind}-${c.id}`} className="flex justify-between gap-3 px-5 py-2.5">
+                      <span className="text-zinc-200">
+                        <span className="font-medium text-white">{shortDate(c.date)}</span> · {c.name}
+                      </span>
+                      <span className={c.kind === "away" ? "text-amber-300" : "text-emerald-300"}>{c.kind === "away" ? "Away (credit)" : "Make-up"}</span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
 
           {withdrawn.length > 0 && (
             <details className="card px-5 py-4">

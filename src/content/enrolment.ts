@@ -218,7 +218,8 @@ export const importantNotes = [
   "Current academy students receive priority placement.",
   "New students may be assessed and placed into the most suitable group.",
   "Places are limited and subject to availability. Preferred sessions are subject to final confirmation by Brisbane Badminton Academy.",
-  "Makeup lessons need at least 24 hours' notice by email to admin@badmintonbrisbane.com.au, must be used within the same term, and are limited to 2 per term.",
+  "Bookings can't be cancelled or refunded. You can upgrade to a bigger plan in the portal and pay the difference.",
+  "Can't make a class? Cancel it in the portal at least 24 hours before (up to 2 per term) for a class credit, then book a make-up in another class with a free place in the same term. The Starter Plan has no make-ups.",
   "If paying by bank transfer or PlayOn, your payment receipt and/or PlayOn voucher details must be submitted with this form.",
   "Non-marking shoes are required for all players.",
 ];
