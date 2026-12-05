@@ -11,6 +11,8 @@ export type BookingTerm = {
   early_bird_deadline: string | null;
   sibling2_cents: number;
   sibling3_cents: number;
+  /** Hours of notice to cancel a class or change a make-up (default 24). */
+  cancel_notice_hours?: number;
 };
 
 export type Plan = {
@@ -155,7 +157,7 @@ export const sessionStart = (date: string, startTime: string) => new Date(`${dat
 export const shortDate = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-/** Hours of notice needed to cancel a class or change a make-up. */
+/** Default hours of notice to cancel a class or change a make-up (each term can set its own). */
 export const CANCEL_NOTICE_HOURS = 24;
 
 /** Parent changes shown on the admin dashboard and bookings page (audit log actions). */

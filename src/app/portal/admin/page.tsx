@@ -210,6 +210,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 3rd+ child discount ($)
                 <input name="sibling3" type="number" min={0} step="0.01" defaultValue={dollars(term.sibling3_cents)} className={inputClass} />
               </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Cancellation notice (hours)
+                <input name="cancel_notice_hours" type="number" min={0} max={336} step={1} required defaultValue={term.cancel_notice_hours ?? 24} className={inputClass} />
+                <span className="mt-1 block text-xs text-zinc-500">
+                  How long before a class parents can still use &ldquo;Can&apos;t make it&rdquo; for a credit, or change a make-up. 0 = up to the start time.
+                </span>
+              </label>
               <p className="text-xs text-zinc-500 sm:col-span-2">Discounts apply to plans with the matching box ticked on the Plans page. Early bird and sibling discounts stack. Existing bookings keep their price.</p>
               <div>
                 <SubmitButton>Save settings</SubmitButton>
