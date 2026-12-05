@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/portal/auth";
 import { classTime, formatPrice, formatTime } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { updateBooking } from "../../booking-actions";
+import { ApprovePayment } from "@/components/portal/ApprovePayment";
 import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, shortDate, type Booking } from "@/lib/booking/types";
 import type { AcademyClass } from "@/lib/portal/types";
 
@@ -20,6 +21,8 @@ type Detail = Booking & {
 };
 
 type CreditRow = { id: string; missed_on: string; makeup_on: string | null; missed: { name: string; start_time: string } | null; makeup: { name: string; start_time: string } | null };
+
+type NoteRow = { id: string; body: string; created_at: string; booking_id: string | null; profiles: { full_name: string } | null };
 
 type AuditRow = { id: number; action: string; reason: string | null; created_at: string; profiles: { full_name: string } | null };
 
@@ -59,7 +62,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
     .eq("id", id)
     .maybeSingle<Detail>();
   if (!b) notFound();
-  const [files, { data: history }, { data: credits }] = await Promise.all([
+  const [files, { data: history }, { data: credits }, { data: notes }] = await Promise.all([
     Promise.all(
       b.files.map(async (path) => {
         const { data } = await supabase.storage.from("enrolment-uploads").createSignedUrl(path, 60 * 30);
@@ -68,6 +71,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
     ),
     supabase.from("audit_log").select("id, action, reason, created_at, profiles(full_name)").eq("entity", "booking").eq("entity_id", b.id).order("created_at", { ascending: false }).returns<AuditRow[]>(),
     supabase.from("class_credits").select("id, missed_on, makeup_on, missed:classes!class_credits_class_id_fkey(name, start_time), makeup:classes!class_credits_makeup_class_id_fkey(name, start_time)").eq("booking_id", b.id).order("missed_on").returns<CreditRow[]>(),
+    supabase.from("student_notes").select("id, body, created_at, booking_id, profiles(full_name)").eq("student_id", b.student_id).order("created_at", { ascending: false }).returns<NoteRow[]>(),
   ]);
   const open = !["cancelled", "expired", "completed"].includes(b.status);
 
@@ -104,14 +108,30 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
       )}
 
       {open && (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {b.status === "waitlisted" && <Action id={b.id} action="place" label="Move into class" variant="primary" />}
-          {b.status !== "waitlisted" && b.payment_status !== "paid" && <Action id={b.id} action="approve" label="Approve payment & confirm" variant="primary" />}
-          {b.status !== "waitlisted" && b.payment_status !== "paid" && <Action id={b.id} action="part_paid" label="Record part payment" amount />}
-          {b.payment_status === "receipt_uploaded" && <Action id={b.id} action="reject" label="Can't verify payment" note="Note to the parent (required)" />}
-          {["paid", "part_paid"].includes(b.payment_status) && <Action id={b.id} action="refund" label="Record refund" note="Reason (required)" variant="danger" confirm="Record this booking as refunded?" />}
-          <Action id={b.id} action="cancel" label="Cancel booking" note="Reason (required)" variant="danger" confirm="Cancel this booking and release the places?" />
-          <Action id={b.id} action="note" label="Add staff note" note="Note" />
+        <section className="grid gap-3 md:grid-cols-2">
+          {b.status === "waitlisted" ? (
+            <Action id={b.id} action="place" label="Move into class" variant="primary" />
+          ) : (
+            b.payment_status !== "paid" && <ApprovePayment id={b.id} dueCents={b.total_cents - b.paid_cents} />
+          )}
+          <Action id={b.id} action="note" label={`Save note to ${b.students.full_name}'s profile`} note="Staff note (only staff can see it)" />
+        </section>
+      )}
+
+      {(notes ?? []).length > 0 && (
+        <section className="card p-5 text-sm">
+          <h2 className="text-lg font-bold">Notes about {b.students.full_name}</h2>
+          <ul className="mt-3 space-y-2">
+            {(notes ?? []).map((n) => (
+              <li key={n.id} className="rounded-lg border border-line bg-ink px-3 py-2">
+                <p className="whitespace-pre-line text-zinc-200">{n.body}</p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {new Date(n.created_at).toLocaleString("en-AU", { timeZone: "Australia/Brisbane", dateStyle: "medium", timeStyle: "short" })} · {n.profiles?.full_name ?? "Staff"}
+                  {n.booking_id === b.id ? " · this booking" : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <div className="grid gap-5 lg:grid-cols-2">
