@@ -7,10 +7,10 @@ import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin
 import { requireUser } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
 import { createCheckout, describeSquareError, isSquareConfigured } from "@/lib/square";
-import { sendBookingEmail } from "@/lib/email";
+import { sendBookingChangeEmail, sendBookingEmail } from "@/lib/email";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
-import { formatPrice } from "@/lib/portal/format";
-import type { Booking } from "@/lib/booking/types";
+import { formatPrice, formatTime } from "@/lib/portal/format";
+import { shortDate, type Booking } from "@/lib/booking/types";
 import type { FormState } from "@/lib/portal/types";
 
 const uuid = /^[0-9a-f-]{36}$/i;
@@ -130,14 +130,38 @@ export async function payBalance(_: FormState, fd: FormData): Promise<FormState>
   redirect(url);
 }
 
+/** "Mon 3 Feb · 5:00pm · Monday Multi-Level" for a class on a date. */
+async function sessionLabel(classId: string, date: string) {
+  const supabase = await createClient();
+  const { data: c } = await supabase.from("classes").select("name, start_time").eq("id", classId).maybeSingle<{ name: string; start_time: string }>();
+  return [shortDate(date), c ? formatTime(c.start_time) : null, c?.name].filter(Boolean).join(" · ");
+}
+
+/** Emails the parent and the academy about a change; never blocks the change itself. */
+async function notifyChange(kind: "class_cancelled" | "makeup_booked" | "makeup_cancelled", bookingId: string, session: string) {
+  try {
+    const profile = await requireUser("/portal");
+    const b = await loadBooking(bookingId);
+    if (!b) return;
+    await sendBookingChangeEmail({ kind, to: profile.email, parentName: profile.full_name, childName: b.students.full_name, reference: b.reference, session, bookingId, origin: await getOrigin() });
+  } catch (e) {
+    console.error("[email] Booking change notification failed:", e);
+  }
+}
+
+type CreditRow = { id: string; booking_id: string; makeup_class_id: string | null; makeup_on: string | null };
+
 /** Cancels one session of a booked class for a class credit. */
 export async function cancelSession(_: FormState, fd: FormData): Promise<FormState> {
   await requireUser("/portal");
   const date = String(fd.get("date") ?? "");
+  const bookingId = String(fd.get("booking_id") ?? "");
+  const classId = String(fd.get("class_id") ?? "");
   if (!isoDate.test(date)) return { error: "Choose a date." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("cancel_class_session", { p_booking_id: String(fd.get("booking_id") ?? ""), p_class_id: String(fd.get("class_id") ?? ""), p_date: date });
+  const { error } = await supabase.rpc("cancel_class_session", { p_booking_id: bookingId, p_class_id: classId, p_date: date });
   if (error) return { error: error.message };
+  await notifyChange("class_cancelled", bookingId, await sessionLabel(classId, date));
   revalidatePath("/portal", "layout");
   return { success: "Class cancelled. You have a class credit to book a make-up." };
 }
@@ -148,8 +172,9 @@ export async function bookMakeup(_: FormState, fd: FormData): Promise<FormState>
   const [classId, date] = String(fd.get("session") ?? "").split("|");
   if (!uuid.test(classId ?? "") || !isoDate.test(date ?? "")) return { error: "Choose a session." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("book_makeup", { p_credit_id: String(fd.get("credit_id") ?? ""), p_class_id: classId, p_date: date });
-  if (error) return { error: error.message };
+  const { data, error } = await supabase.rpc("book_makeup", { p_credit_id: String(fd.get("credit_id") ?? ""), p_class_id: classId, p_date: date }).single<CreditRow>();
+  if (error || !data) return { error: error?.message ?? "Couldn't book the make-up." };
+  await notifyChange("makeup_booked", data.booking_id, await sessionLabel(classId, date));
   revalidatePath("/portal", "layout");
   return { success: "Make-up booked." };
 }
@@ -157,9 +182,12 @@ export async function bookMakeup(_: FormState, fd: FormData): Promise<FormState>
 /** Cancels a booked make-up; the credit can be used again. */
 export async function cancelMakeup(_: FormState, fd: FormData): Promise<FormState> {
   await requireUser("/portal");
+  const creditId = String(fd.get("credit_id") ?? "");
   const supabase = await createClient();
-  const { error } = await supabase.rpc("cancel_makeup", { p_credit_id: String(fd.get("credit_id") ?? "") });
+  const { data: before } = await supabase.from("class_credits").select("id, booking_id, makeup_class_id, makeup_on").eq("id", creditId).maybeSingle<CreditRow>();
+  const { error } = await supabase.rpc("cancel_makeup", { p_credit_id: creditId });
   if (error) return { error: error.message };
+  if (before?.makeup_class_id && before.makeup_on) await notifyChange("makeup_cancelled", before.booking_id, await sessionLabel(before.makeup_class_id, before.makeup_on));
   revalidatePath("/portal", "layout");
   return { success: "Make-up cancelled. Your credit is available again." };
 }

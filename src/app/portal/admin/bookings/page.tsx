@@ -2,10 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
-import { formatPrice } from "@/lib/portal/format";
-import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, type Booking, type BookingTerm } from "@/lib/booking/types";
+import { formatPrice, formatTime } from "@/lib/portal/format";
+import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, shortDate, type Booking, type BookingTerm } from "@/lib/booking/types";
 
 export const metadata: Metadata = { title: "Bookings" };
+
+type Change = { id: number; action: string; created_at: string; entity_id: string; after: { student?: string; class?: string; start_time?: string; date?: string; plan?: string; due_cents?: number } | null };
+
+const CHANGE_LABELS: Record<string, { label: string; tone: string }> = {
+  "credit.class_cancelled": { label: "Can't make it (credit)", tone: "text-amber-300" },
+  "credit.makeup_booked": { label: "Make-up booked", tone: "text-emerald-300" },
+  "credit.makeup_cancelled": { label: "Make-up cancelled", tone: "text-zinc-300" },
+  "booking.upgraded": { label: "Upgraded", tone: "text-sky-300" },
+};
 
 type Row = Booking & { students: { full_name: string }; profiles: { full_name: string; email: string } };
 
@@ -15,6 +24,7 @@ const FILTERS = [
   { id: "waitlisted", label: "Waiting list" },
   { id: "unpaid", label: "Unpaid" },
   { id: "all", label: "All" },
+  { id: "changes", label: "Recent parent changes" },
 ];
 
 export default async function AdminBookingsPage({ searchParams }: { searchParams: Promise<{ term?: string; show?: string; q?: string }> }) {
@@ -30,7 +40,18 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
   if (show === "active") query = query.in("status", ["pending_payment", "reserved", "confirmed", "offered"]);
   if (show === "waitlisted") query = query.eq("status", "waitlisted").order("created_at", { ascending: true });
   if (show === "unpaid") query = query.in("status", ["pending_payment", "reserved", "confirmed"]).neq("payment_status", "paid");
-  const { data } = await query.returns<Row[]>();
+  const [{ data }, { data: changes }] = await Promise.all([
+    show === "changes" ? Promise.resolve({ data: [] as Row[] }) : query.returns<Row[]>(),
+    show === "changes"
+      ? supabase.from("audit_log").select("id, action, created_at, entity_id, after").in("action", Object.keys(CHANGE_LABELS)).order("created_at", { ascending: false }).limit(200).returns<Change[]>()
+      : Promise.resolve({ data: [] as Change[] }),
+  ]);
+  const changeIds = [...new Set((changes ?? []).map((c) => c.entity_id))];
+  const { data: changeBookings } = changeIds.length
+    ? await supabase.from("bookings").select("id, reference, term_id, students(full_name), profiles(full_name)").in("id", changeIds).returns<{ id: string; reference: string; term_id: string; students: { full_name: string }; profiles: { full_name: string } }[]>()
+    : { data: [] };
+  const bookingById = new Map((changeBookings ?? []).map((b) => [b.id, b]));
+  const termChanges = (changes ?? []).filter((c) => !term || bookingById.get(c.entity_id)?.term_id === term.id);
   const needle = q.trim().toLowerCase();
   const rows = (data ?? []).filter(
     (b) => !needle || [b.reference, b.students.full_name, b.profiles.full_name, b.profiles.email].some((v) => v.toLowerCase().includes(needle)),
@@ -65,6 +86,40 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
         </form>
       </div>
 
+      {show === "changes" ? (
+        <ul className="card divide-y divide-line text-sm">
+          {termChanges.map((c) => {
+            const b = bookingById.get(c.entity_id);
+            const kind = CHANGE_LABELS[c.action];
+            const a = c.after ?? {};
+            return (
+              <li key={c.id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <span className="min-w-0">
+                  <span className={`font-semibold ${kind?.tone ?? "text-white"}`}>{kind?.label ?? c.action}</span>
+                  <span className="text-zinc-300">
+                    {" · "}
+                    {a.student ?? b?.students.full_name}
+                    {a.date && ` · ${shortDate(a.date)}`}
+                    {a.start_time && ` · ${formatTime(a.start_time)}`}
+                    {a.class && ` · ${a.class}`}
+                    {a.plan && ` → ${a.plan}`}
+                    {a.due_cents != null && a.due_cents > 0 && ` (+${formatPrice(a.due_cents)})`}
+                  </span>
+                  <span className="block text-xs text-zinc-500">
+                    {b?.profiles.full_name} · {new Date(c.created_at).toLocaleString("en-AU", { timeZone: "Australia/Brisbane", dateStyle: "medium", timeStyle: "short" })}
+                  </span>
+                </span>
+                {b && (
+                  <Link href={`/portal/admin/bookings/${b.id}`} className="shrink-0 font-mono text-xs text-brand-300 hover:text-white">
+                    {b.reference}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+          {!termChanges.length && <li className="px-4 py-10 text-center text-zinc-400">No parent changes yet.</li>}
+        </ul>
+      ) : (
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="border-b border-line text-xs uppercase tracking-wider text-zinc-500">
@@ -114,6 +169,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 }

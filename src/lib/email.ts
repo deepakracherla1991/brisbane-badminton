@@ -189,3 +189,38 @@ export async function sendBookingEmail(b: {
     await send(ACADEMY_INBOX, `${b.kind === "upgraded" ? "Upgraded" : "New"} booking ${b.reference}: ${b.childName} (${b.planName})`, layout(`${b.kind === "upgraded" ? "Upgraded" : "New"} booking: ${b.childName}`, [`Parent: ${escape(b.parentName)} (${escape(b.to)})`, `Status: ${escape(copy.title)} · ${escape(method)}`, details], { label: "Open in admin", url: `${b.origin}/portal/admin/bookings` }));
   }
 }
+
+/** A parent changed a booking (class cancelled for a credit, make-up booked or changed): email the parent and the academy. */
+export async function sendBookingChangeEmail(c: {
+  kind: "class_cancelled" | "makeup_booked" | "makeup_cancelled";
+  to: string;
+  parentName: string;
+  childName: string;
+  reference: string;
+  /** e.g. "Mon 3 Feb · 5:00pm · Monday Multi-Level" */
+  session: string;
+  bookingId: string;
+  origin: string;
+}) {
+  const s = (v: string) => `<strong>${escape(v)}</strong>`;
+  const copy = {
+    class_cancelled: {
+      parent: { subject: `Class cancelled: ${c.childName} – ${c.session}`, title: "Class cancelled, credit added", lead: `${s(c.childName)} won't be at ${s(c.session)}. You have a class credit to book a make-up in the portal.` },
+      academy: `Class cancelled (credit): ${c.childName} – ${c.session}`,
+    },
+    makeup_booked: {
+      parent: { subject: `Make-up booked: ${c.childName} – ${c.session}`, title: "Make-up booked", lead: `${s(c.childName)} is booked into ${s(c.session)} as a make-up.` },
+      academy: `Make-up booked: ${c.childName} – ${c.session}`,
+    },
+    makeup_cancelled: {
+      parent: { subject: `Make-up cancelled: ${c.childName} – ${c.session}`, title: "Make-up cancelled", lead: `${s(c.childName)}'s make-up on ${s(c.session)} is cancelled. The class credit is available to use again.` },
+      academy: `Make-up cancelled: ${c.childName} – ${c.session}`,
+    },
+  }[c.kind];
+  await send(c.to, copy.parent.subject, layout(copy.parent.title, [`Hi ${escape(c.parentName.split(" ")[0] || "there")},`, copy.parent.lead, `Booking reference: ${s(c.reference)}`], { label: "Manage booking", url: `${c.origin}/portal/bookings/${c.bookingId}` }));
+  await send(
+    ACADEMY_INBOX,
+    `${copy.academy} (${c.reference})`,
+    layout(copy.academy, [`Parent: ${escape(c.parentName)} (${escape(c.to)})`, `Child: ${s(c.childName)}`, `Session: ${s(c.session)}`, `Booking: ${s(c.reference)}`], { label: "Open booking", url: `${c.origin}/portal/admin/bookings/${c.bookingId}` }),
+  );
+}

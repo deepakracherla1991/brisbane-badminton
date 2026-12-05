@@ -85,12 +85,13 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 - **Bookings**: review receipts, approve, part paid, reject, refund, cancel, move a waitlisted booking into its classes, staff notes, full history (audit log).
 - **Families**: family order for sibling discounts and Advanced Squad invites.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` and `0009_credit_activity_log.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.
 - **Upgrade:** move to a bigger plan in the same term, keep the current classes, add the extra ones, and pay only the difference (card once the original payment is approved, otherwise bank transfer or PlayOn with a receipt). The early-bird discount and family position from the original booking are kept.
 - **Class credits:** cancel a single class at least 24 hours before it starts, up to the plan's make-up limit per term (2, or none on Starter, set per plan under Plans). Each cancellation gives a credit to book one make-up session in any suitable class with a free place in the same term; a make-up can be changed up to 24 hours before. Staff see credits on the booking page and "Upcoming changes" on each class roster.
+- **Notifications:** every class cancellation, make-up booked or cancelled, and upgrade emails the parent and the academy inbox (`ACADEMY_NOTIFY_EMAIL`, needs Resend set up), and is listed under Admin → Bookings → **Recent parent changes** and in each booking's history.
 
 Not built yet (spec phases 3–5): attendance, reminders, automatic waitlist offers, holiday camp packages.
 

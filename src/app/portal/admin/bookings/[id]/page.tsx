@@ -184,7 +184,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
           <li>{new Date(b.created_at).toLocaleString("en-AU", { timeZone: "Australia/Brisbane" })} · Booked by parent</li>
           {(history ?? []).map((h) => (
             <li key={h.id}>
-              {new Date(h.created_at).toLocaleString("en-AU", { timeZone: "Australia/Brisbane" })} · {h.action.replace("booking.", "").replace("payment.", "payment ")} by{" "}
+              {new Date(h.created_at).toLocaleString("en-AU", { timeZone: "Australia/Brisbane" })} · {h.action.replace("booking.", "").replace("payment.", "payment ").replace("credit.", "").replaceAll("_", " ")} by{" "}
               {h.profiles?.full_name ?? "system"}
               {h.reason && <span className="text-zinc-300"> · {h.reason}</span>}
             </li>
