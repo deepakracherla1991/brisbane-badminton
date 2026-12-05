@@ -68,7 +68,7 @@ ${list(site.academy.points)}
 To book term group training or the Advanced Squad, parents sign in to the member portal (${page("/portal/book")}), choose a child, pick a plan, then choose that plan's classes by day (places left are shown; full classes offer the waiting list). The price comes from the plan, not the number of days ticked. Only one term is open for booking at a time. Each lesson is 2 hours, with about 4–6 students per coach.
 2027 term dates:
 ${list(terms.filter((t) => t.id.startsWith("2027")).map((t) => `${t.name}: ${t.dates} (${t.weeks} weeks)${t.open ? ", enrolling now" : ", enrolments open later"}`))}
-Trial lessons and school holiday camps are booked on the enrolment form (${page("/academy/enrol")}). ${campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week.` : "The academy team confirms camp prices and daily times."}
+Trial lessons and school holiday camps are also booked in the member portal (${page("/portal/camps")}). Class times, plans and term dates are on ${page("/academy/enrol")}. All enrolment happens in the member portal. ${campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week.` : "The academy team confirms camp prices and daily times."}
 ${list(terms.filter((t) => t.camps.length).map((t) => `After ${t.name}: ${t.camps.map((c) => c.label).join("; ")}`))}
 Kids group sessions:
 ${list(kidsSessions.map((s) => `${s.day} ${s.time}: ${s.level}${s.status === "full" ? " (full)" : s.status === "limited" ? " (limited spots)" : ""}`))}

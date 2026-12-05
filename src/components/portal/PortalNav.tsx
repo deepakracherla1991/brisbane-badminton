@@ -10,6 +10,7 @@ export function PortalNav({ name, isAdmin }: { name: string; isAdmin: boolean })
   const links = [
     { href: "/portal", label: "My bookings" },
     { href: "/portal/book", label: "Book classes" },
+    { href: "/portal/camps", label: "Trials & camps" },
     { href: "/portal/students", label: "Family" },
     { href: "/portal/account", label: "Account" },
     ...(isAdmin

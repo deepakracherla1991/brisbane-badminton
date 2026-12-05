@@ -91,7 +91,7 @@ Not built yet (spec phases 3–5): make-ups, attendance, reminders, automatic wa
 
 ## Academy enrolment form (`/academy/enrol`)
 
-Now only for **trial lessons and school holiday camps**; term classes link to `/portal/book`. (The text below describes the original form.)
+Now an information page (timetable, plans, term dates, camps). All enrolment happens in the member portal: term classes at `/portal/book`, trial lessons and holiday camps at `/portal/camps` (the original form, moved into the portal). Every "Enrol now" button goes to `/portal/book`. (The text below describes the original form.)
 
 Replaces the Google Form and Google Sheet for term group-training enrolments. Every "Enrol now" button on the site opens it.
 

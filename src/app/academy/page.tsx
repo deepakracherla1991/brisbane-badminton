@@ -19,8 +19,8 @@ export default function AcademyPage() {
         image="/images/academy/training2.jpg"
       >
         <ButtonLink href={site.links.academyEnrol}>Enrol now</ButtonLink>
-        <ButtonLink href="#programs" variant="ghost">
-          View programs
+        <ButtonLink href={site.links.academyClasses} variant="ghost">
+          Classes & timetable
         </ButtonLink>
       </PageHero>
 
@@ -92,7 +92,7 @@ export default function AcademyPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3 lg:justify-end">
-              <ButtonLink href={site.links.academyEnrol}>Enrol</ButtonLink>
+              <ButtonLink href="/portal/camps">Book a trial</ButtonLink>
               <ButtonLink href="/contact" variant="ghost">
                 Ask a question
               </ButtonLink>

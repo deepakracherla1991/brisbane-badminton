@@ -57,8 +57,8 @@ export default async function EnrolCompletePage({ searchParams }: { searchParams
         )}
 
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/academy/enrol" className="rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
-            Enrol another child
+          <Link href="/portal" className="rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
+            Go to my bookings
           </Link>
           <Link href="/academy" className="rounded-full border border-white/25 px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-white/5">
             Back to academy
