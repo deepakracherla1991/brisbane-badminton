@@ -8,14 +8,16 @@ import { signOut } from "@/app/portal/auth-actions";
 export function PortalNav({ name, isAdmin }: { name: string; isAdmin: boolean }) {
   const pathname = usePathname();
   const links = [
-    { href: "/portal", label: "My classes" },
-    { href: "/portal/classes", label: "Enrol" },
-    { href: "/portal/students", label: "Students" },
+    { href: "/portal", label: "My bookings" },
+    { href: "/portal/book", label: "Book classes" },
+    { href: "/portal/students", label: "Family" },
     { href: "/portal/account", label: "Account" },
     ...(isAdmin
       ? [
-          { href: "/portal/admin/enrolments", label: "Enrolments" },
-          { href: "/portal/admin", label: "Admin" },
+          { href: "/portal/admin/bookings", label: "Bookings" },
+          { href: "/portal/admin/plans", label: "Plans" },
+          { href: "/portal/admin/families", label: "Families" },
+          { href: "/portal/admin", label: "Terms & classes" },
         ]
       : []),
   ];
@@ -23,7 +25,7 @@ export function PortalNav({ name, isAdmin }: { name: string; isAdmin: boolean })
     href === "/portal"
       ? pathname === "/portal"
       : href === "/portal/admin"
-        ? pathname.startsWith(href) && !pathname.startsWith("/portal/admin/enrolments")
+        ? pathname === href || pathname.startsWith("/portal/admin/classes")
         : pathname.startsWith(href);
 
   return (

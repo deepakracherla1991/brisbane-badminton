@@ -1,0 +1,103 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/portal/auth";
+import { termDates } from "@/lib/portal/format";
+import { isSquareConfigured } from "@/lib/square";
+import { isAdminClientConfigured } from "@/lib/supabase/admin";
+import { sortFamily } from "@/lib/booking/server";
+import { brisbaneToday, type BookingTerm, type ClassPlace, type Plan } from "@/lib/booking/types";
+import { BookingWizard, type WizardChild, type WizardClass } from "@/components/booking/BookingWizard";
+import type { AcademyClass, Student } from "@/lib/portal/types";
+
+export const metadata: Metadata = { title: "Book classes" };
+
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ child?: string }> }) {
+  const profile = await requireUser("/portal/book");
+  const { child } = await searchParams;
+  const supabase = await createClient();
+
+  const { data: term } = await supabase.from("terms").select("*").eq("status", "open").maybeSingle<BookingTerm>();
+  if (!term) {
+    const { data: next } = await supabase.from("terms").select("name, starts_on, ends_on").in("status", ["draft", "closed"]).gte("ends_on", brisbaneToday()).order("starts_on").limit(1).maybeSingle<Pick<BookingTerm, "name" | "starts_on" | "ends_on">>();
+    return (
+      <div className="card mx-auto max-w-2xl p-8 text-center">
+        <p className="eyebrow mb-2">Book classes</p>
+        <h1 className="text-3xl font-bold">Enrolments are closed</h1>
+        <p className="mt-3 text-zinc-400">
+          New bookings aren&apos;t open right now.{next ? ` ${next.name} (${termDates(next)}) opens soon.` : ""} Your existing bookings are still on{" "}
+          <Link href="/portal" className="text-brand-300 hover:text-white">
+            your dashboard
+          </Link>
+          .
+        </p>
+      </div>
+    );
+  }
+
+  const [{ data: plans }, { data: classes }, { data: places }, { data: students }] = await Promise.all([
+    supabase.from("plans").select("*").eq("term_id", term.id).eq("active", true).order("sort_order").returns<Plan[]>(),
+    supabase.from("classes").select("*").eq("term_id", term.id).eq("is_published", true).order("day_of_week").order("start_time").returns<AcademyClass[]>(),
+    supabase.rpc("class_places", { p_term_id: term.id }),
+    supabase.from("students").select("*").eq("owner_id", profile.id).eq("active", true).returns<Student[]>(),
+  ]);
+  const family = sortFamily(students ?? []);
+  const ids = family.map((s) => s.id);
+  const [{ data: invites }, { data: booked }] = ids.length
+    ? await Promise.all([
+        supabase.from("squad_invites").select("student_id").in("student_id", ids).returns<{ student_id: string }[]>(),
+        supabase.from("enrolments").select("student_id, class_id").in("student_id", ids).neq("status", "withdrawn").returns<{ student_id: string; class_id: string }[]>(),
+      ])
+    : [{ data: [] }, { data: [] }];
+
+  const children: WizardChild[] = family.map((s, i) => ({
+    id: s.id,
+    name: s.full_name,
+    dob: s.date_of_birth,
+    level: s.level ?? null,
+    position: i + 1,
+    invited: (invites ?? []).some((x) => x.student_id === s.id),
+    bookedClassIds: (booked ?? []).filter((b) => b.student_id === s.id).map((b) => b.class_id),
+  }));
+  const wizardClasses: WizardClass[] = (classes ?? []).map((c) => {
+    const p = ((places ?? []) as ClassPlace[]).find((x) => x.class_id === c.id);
+    return {
+      id: c.id,
+      name: c.name,
+      level: c.level,
+      levels: c.levels ?? [],
+      inviteOnly: c.invite_only ?? false,
+      program: c.program,
+      day: c.day_of_week,
+      start: c.start_time,
+      end: c.end_time,
+      coach: c.coach,
+      placesLeft: Math.max(0, c.capacity - (p?.enrolled ?? 0)),
+    };
+  });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="eyebrow mb-2">Book classes</p>
+        <h1 className="text-4xl font-bold">{term.name}</h1>
+        <p className="mt-2 text-zinc-400">
+          {termDates(term)} · Choose a child, then a plan, then their classes.
+          {term.early_bird_deadline && brisbaneToday() <= term.early_bird_deadline && (
+            <span className="text-emerald-300"> Early bird: ${term.early_bird_cents / 100} off eligible plans until {new Date(term.early_bird_deadline + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "long" })}.</span>
+          )}
+        </p>
+      </div>
+      <BookingWizard
+        term={term}
+        plans={plans ?? []}
+        classes={wizardClasses}
+        family={children}
+        initialChildId={children.some((c) => c.id === child) ? child : undefined}
+        cardEnabled={isSquareConfigured && isAdminClientConfigured}
+        today={brisbaneToday()}
+        hasPhone={!!profile.phone}
+      />
+    </div>
+  );
+}

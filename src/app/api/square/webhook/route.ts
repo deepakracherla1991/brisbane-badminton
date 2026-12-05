@@ -1,5 +1,6 @@
 import { WebhooksHelper } from "square";
 import { confirmCardPayment } from "@/lib/enrolment/payments";
+import { confirmBookingPayment } from "@/lib/booking/server";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -33,8 +34,13 @@ export async function POST(req: Request) {
   if ((event.type === "payment.created" || event.type === "payment.updated") && payment?.status === "COMPLETED" && payment.order_id) {
     // The body is only a hint: confirmCardPayment re-checks the order with Square before marking it paid.
     const origin = new URL(notificationUrl).origin;
-    const { state } = await confirmCardPayment({ orderId: payment.order_id }, origin);
-    if (state === "error") return new Response("Retry later", { status: 500 });
+    // The order belongs either to a portal booking or to an older enrolment form.
+    const booking = await confirmBookingPayment({ orderId: payment.order_id }, origin);
+    if (booking.state === "error") return new Response("Retry later", { status: 500 });
+    if (booking.state === "not-found") {
+      const { state } = await confirmCardPayment({ orderId: payment.order_id }, origin);
+      if (state === "error") return new Response("Retry later", { status: 500 });
+    }
   }
   return new Response("ok");
 }

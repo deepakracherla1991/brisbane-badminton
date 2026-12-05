@@ -1,0 +1,126 @@
+export type TermStatus = "draft" | "open" | "closed" | "archived";
+
+export type BookingTerm = {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  status: TermStatus;
+  is_active: boolean;
+  early_bird_cents: number;
+  early_bird_deadline: string | null;
+  sibling2_cents: number;
+  sibling3_cents: number;
+};
+
+export type Plan = {
+  id: string;
+  term_id: string;
+  program: "kids" | "advanced";
+  name: string;
+  description: string | null;
+  price_cents: number;
+  lessons: number;
+  /** Classes a week the parent must choose. Null = flexible, 1 to max_classes_per_week. */
+  classes_per_week: number | null;
+  max_classes_per_week: number | null;
+  makeup_limit: number;
+  sibling_discount: boolean;
+  early_bird: boolean;
+  is_main: boolean;
+  active: boolean;
+  sort_order: number;
+};
+
+export type BookingStatus = "pending_payment" | "reserved" | "confirmed" | "waitlisted" | "offered" | "cancelled" | "expired" | "completed";
+export type BookingPayment = "pending" | "processing" | "receipt_uploaded" | "part_paid" | "paid" | "failed" | "refunded" | "partially_refunded";
+
+export type Booking = {
+  id: string;
+  reference: string;
+  parent_id: string;
+  student_id: string;
+  term_id: string;
+  plan_id: string | null;
+  status: BookingStatus;
+  plan_name: string;
+  lessons: number;
+  base_cents: number;
+  early_bird_cents: number;
+  sibling_cents: number;
+  total_cents: number;
+  sibling_position: number;
+  payment_method: "card" | "bank" | "playon" | "playon-bank";
+  payment_status: BookingPayment;
+  voucher: string | null;
+  files: string[];
+  square_order_id: string | null;
+  square_payment_id: string | null;
+  paid_cents: number;
+  paid_at: string | null;
+  admin_notes: string | null;
+  created_at: string;
+};
+
+export type ClassPlace = { class_id: string; capacity: number; enrolled: number; waitlisted: number };
+
+export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  pending_payment: "Awaiting payment",
+  reserved: "Reserved",
+  confirmed: "Confirmed",
+  waitlisted: "Waiting list",
+  offered: "Place offered",
+  cancelled: "Cancelled",
+  expired: "Expired",
+  completed: "Completed",
+};
+
+export const BOOKING_PAYMENT_LABELS: Record<BookingPayment, string> = {
+  pending: "Payment pending",
+  processing: "Processing",
+  receipt_uploaded: "Receipt under review",
+  part_paid: "Part paid",
+  paid: "Paid",
+  failed: "Payment failed",
+  refunded: "Refunded",
+  partially_refunded: "Partially refunded",
+};
+
+export const TERM_STATUS_LABELS: Record<TermStatus, string> = { draft: "Draft", open: "Open", closed: "Closed", archived: "Archived" };
+
+export function bookingStatusClass(s: BookingStatus) {
+  return {
+    pending_payment: "bg-amber-500/15 text-amber-300",
+    reserved: "bg-sky-500/15 text-sky-300",
+    confirmed: "bg-emerald-500/15 text-emerald-300",
+    waitlisted: "bg-amber-500/15 text-amber-300",
+    offered: "bg-sky-500/15 text-sky-300",
+    cancelled: "bg-white/10 text-zinc-400",
+    expired: "bg-white/10 text-zinc-400",
+    completed: "bg-white/10 text-zinc-300",
+  }[s];
+}
+
+export function paymentClass(s: BookingPayment) {
+  return s === "paid" ? "bg-emerald-500/15 text-emerald-300" : s === "failed" ? "bg-brand/15 text-brand-300" : "bg-white/10 text-zinc-300";
+}
+
+/** "1 class a week", "2 classes a week", "1–7 classes a week". */
+export function classesRule(p: Pick<Plan, "classes_per_week" | "max_classes_per_week">) {
+  if (p.classes_per_week != null) return `${p.classes_per_week} class${p.classes_per_week === 1 ? "" : "es"} a week`;
+  return `Up to ${p.max_classes_per_week ?? 7} classes a week`;
+}
+
+/** Bookings that still hold (or wait for) a place. */
+export const ACTIVE_BOOKING: BookingStatus[] = ["pending_payment", "reserved", "confirmed", "waitlisted", "offered"];
+
+/** Display-only copy of the server's booking_quote(); the server always recalculates. */
+export function quote(plan: Pick<Plan, "price_cents" | "early_bird" | "sibling_discount">, term: BookingTerm, siblingPosition: number, today: string) {
+  const eb = plan.early_bird && term.early_bird_deadline && today <= term.early_bird_deadline ? Math.min(term.early_bird_cents, plan.price_cents) : 0;
+  const sibRaw = plan.sibling_discount ? (siblingPosition === 2 ? term.sibling2_cents : siblingPosition >= 3 ? term.sibling3_cents : 0) : 0;
+  const sib = Math.min(sibRaw, plan.price_cents - eb);
+  return { base: plan.price_cents, earlyBird: eb, sibling: sib, total: plan.price_cents - eb - sib };
+}
+
+/** Today's date in Brisbane, as YYYY-MM-DD. */
+export const brisbaneToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Brisbane" });

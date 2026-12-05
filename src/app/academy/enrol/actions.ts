@@ -62,6 +62,8 @@ export async function addChild(input: { name: string; dob: string; gender: strin
 export async function submitEnrolment(raw: EnrolmentInput & { website?: string }): Promise<SubmitResult> {
   // Honeypot field: real people never fill it in.
   if (raw.website) return { ok: true, reference: "BB-OK", totalCents: null };
+  // Term classes (group training and squad) are booked in the member portal with plan and capacity checks.
+  if (raw.program !== "trial" && raw.program !== "camp") return { ok: false, error: "Term classes are now booked in the member portal. Go to Portal → Book classes." };
   const term = openTerms.find((t) => t.id === raw.termId);
   if (!term) return { ok: false, error: "Enrolments for this term are closed. Please choose another term or contact us." };
 

@@ -131,15 +131,36 @@ export default async function EnrolPage() {
             </div>
           </div>
 
-          {/* Form */}
+          {/* Term classes are booked in the member portal */}
+          <div className="card flex flex-col gap-5 border-brand/40 bg-brand/5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div>
+              <h2 className="text-2xl font-bold">Book term classes in the member portal</h2>
+              <p className="mt-2 max-w-2xl text-zinc-300">
+                Choose your child, pick a plan, then choose their classes by day. You&apos;ll see places left and your sibling and early-bird discounts before
+                you pay.
+              </p>
+            </div>
+            <Link
+              href={member ? "/portal/book" : `/portal/login?next=${encodeURIComponent("/portal/book")}`}
+              className="shrink-0 rounded-full bg-brand px-6 py-3 text-center font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600"
+            >
+              {member ? "Book classes" : "Sign in to book"}
+            </Link>
+          </div>
+
+          {/* Form (trial lessons and holiday camps) */}
           <div id="form" className="scroll-mt-24">
             {isSupabaseConfigured && member && family ? (
-              <EnrolmentForm
-                member={member}
-                students={family.students}
-                enrolledByTerm={family.enrolledByTerm}
-                cardEnabled={isSquareConfigured && isAdminClientConfigured}
-              />
+              <>
+                <h2 className="mb-4 text-2xl font-bold">Trial lessons and holiday camps</h2>
+                <EnrolmentForm
+                  member={member}
+                  students={family.students}
+                  enrolledByTerm={family.enrolledByTerm}
+                  cardEnabled={isSquareConfigured && isAdminClientConfigured}
+                  allowedPrograms={["trial", "camp"]}
+                />
+              </>
             ) : isSupabaseConfigured ? (
               <div className="card mx-auto max-w-2xl p-6 text-center sm:p-10">
                 <Lock className="mx-auto h-10 w-10 text-brand-300" aria-hidden="true" />

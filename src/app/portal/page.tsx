@@ -10,6 +10,57 @@ import { site } from "@/content/site";
 import type { AcademyClass, Enrolment, Student, Term } from "@/lib/portal/types";
 import { plans } from "@/content/enrolment";
 import { PAYMENT_LABELS, STATUS_LABELS, statusClass, type Application } from "@/lib/enrolment/types";
+import { ACTIVE_BOOKING, BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, type Booking } from "@/lib/booking/types";
+import { ActionForm, SubmitButton } from "@/components/portal/forms";
+import { cancelMyBooking } from "./book/actions";
+
+type FamilyBooking = Booking & {
+  students: { full_name: string };
+  terms: { name: string; ends_on: string };
+  enrolments: { status: string; classes: Pick<AcademyClass, "id" | "name" | "level" | "day_of_week" | "start_time" | "end_time" | "coach"> }[];
+};
+
+function BookingCard({ booking: b }: { booking: FamilyBooking }) {
+  const places = b.enrolments.filter((e) => e.status !== "withdrawn" || !ACTIVE_BOOKING.includes(b.status));
+  const canCancel = ["pending_payment", "reserved", "waitlisted", "offered"].includes(b.status) && !["paid", "part_paid"].includes(b.payment_status);
+  return (
+    <li className="card p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${bookingStatusClass(b.status)}`}>{BOOKING_STATUS_LABELS[b.status]}</span>
+            {b.status !== "waitlisted" && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentClass(b.payment_status)}`}>{BOOKING_PAYMENT_LABELS[b.payment_status]}</span>}
+          </div>
+          <h3 className="mt-2 text-xl font-bold">
+            {b.students.full_name} · {b.plan_name}
+          </h3>
+          <ul className="mt-1 text-sm text-zinc-300">
+            {places.map((e) => (
+              <li key={e.classes.id}>
+                {classTime(e.classes)} · {e.classes.name}
+                {e.classes.coach ? ` · Coach ${e.classes.coach}` : ""}
+                {e.status === "waitlisted" && <span className="text-amber-300"> (waiting list)</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-sm text-zinc-400">
+            {b.terms.name} · {formatPrice(b.total_cents)}
+            {b.early_bird_cents + b.sibling_cents > 0 && ` after ${formatPrice(b.early_bird_cents + b.sibling_cents)} discounts`} · Ref{" "}
+            <span className="font-mono text-zinc-300">{b.reference}</span>
+          </p>
+        </div>
+        {canCancel && (
+          <ActionForm action={cancelMyBooking} confirm={`Cancel ${b.students.full_name}'s ${b.plan_name} booking? Their places will be released.`}>
+            <input type="hidden" name="id" value={b.id} />
+            <SubmitButton variant="danger" pendingText="Cancelling…" className="!px-3.5 !py-1.5 !text-xs">
+              Cancel booking
+            </SubmitButton>
+          </ActionForm>
+        )}
+      </div>
+    </li>
+  );
+}
 
 type Row = Enrolment & {
   students: Pick<Student, "id" | "full_name">;
@@ -47,7 +98,7 @@ function Landing() {
       </ul>
       <p className="mt-10 text-sm text-zinc-400">
         Just looking?{" "}
-        <Link href="/portal/classes" className="text-brand-300 hover:text-white">
+        <Link href="/academy/enrol" className="text-brand-300 hover:text-white">
           Browse this term&apos;s classes →
         </Link>
       </p>
@@ -60,13 +111,15 @@ export default async function PortalHome() {
   if (!profile) return <Landing />;
 
   const supabase = await createClient();
-  const [{ data: students }, { data: rows }, { data: forms }] = await Promise.all([
+  const [{ data: students }, { data: rows }, { data: forms }, { data: bookings }] = await Promise.all([
     supabase.from("students").select("id, full_name").eq("owner_id", profile.id).order("created_at"),
     supabase
       .from("enrolments")
       .select("*, students!inner(id, full_name, owner_id), classes(*, terms(name, ends_on))")
       .eq("students.owner_id", profile.id)
       .neq("status", "withdrawn")
+      // Classes booked through a plan are shown with their booking instead.
+      .is("booking_id", null)
       .order("created_at")
       .returns<Row[]>(),
     supabase
@@ -76,10 +129,19 @@ export default async function PortalHome() {
       .order("created_at", { ascending: false })
       .limit(20)
       .returns<Pick<Application, "id" | "reference" | "term" | "player_name" | "plan" | "program" | "status" | "payment_status" | "total_cents" | "created_at">[]>(),
+    supabase
+      .from("bookings")
+      .select("*, students(full_name), terms(name, ends_on), enrolments(status, classes(id, name, level, day_of_week, start_time, end_time, coach))")
+      .eq("parent_id", profile.id)
+      .order("created_at", { ascending: false })
+      .returns<FamilyBooking[]>(),
   ]);
 
   const today = new Date().toISOString().slice(0, 10);
   const current = (rows ?? []).filter((r) => r.classes.terms.ends_on >= today);
+  const isCurrent = (b: FamilyBooking) => ACTIVE_BOOKING.includes(b.status) && b.terms.ends_on >= today;
+  const currentBookings = (bookings ?? []).filter(isCurrent);
+  const pastBookings = (bookings ?? []).filter((b) => !isCurrent(b));
   const unpaid = current.filter((r) => r.status === "enrolled" && r.payment_status === "unpaid");
   const unpaidTotal = unpaid.reduce((sum, r) => sum + r.classes.price_cents, 0);
   const firstName = profile.full_name.split(" ")[0] || "there";
@@ -91,7 +153,7 @@ export default async function PortalHome() {
           <p className="eyebrow mb-2">My classes</p>
           <h1 className="text-4xl font-bold">Hi {firstName}!</h1>
         </div>
-        <ButtonLink href="/portal/classes">Enrol in a class</ButtonLink>
+        <ButtonLink href="/portal/book">Book classes</ButtonLink>
       </div>
 
       {!profile.phone && (
@@ -123,6 +185,35 @@ export default async function PortalHome() {
         </div>
       )}
 
+      <section>
+        <h2 className="mb-4 text-2xl font-bold">Bookings</h2>
+        {currentBookings.length ? (
+          <ul className="space-y-3">
+            {currentBookings.map((b) => (
+              <BookingCard key={b.id} booking={b} />
+            ))}
+          </ul>
+        ) : (
+          <div className="card p-8 text-center">
+            <GraduationCap className="mx-auto h-8 w-8 text-zinc-500" aria-hidden="true" />
+            <p className="mt-3 text-zinc-400">No current bookings.</p>
+            <Link href="/portal/book" className="mt-2 inline-block text-brand-300 hover:text-white">
+              Book classes →
+            </Link>
+          </div>
+        )}
+        {pastBookings.length > 0 && (
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm text-zinc-400 hover:text-white">Past and cancelled bookings ({pastBookings.length})</summary>
+            <ul className="mt-3 space-y-3">
+              {pastBookings.map((b) => (
+                <BookingCard key={b.id} booking={b} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
       {!!forms?.length && (
         <section>
           <h2 className="mb-4 text-2xl font-bold">Group training enrolments</h2>
@@ -148,8 +239,9 @@ export default async function PortalHome() {
         </section>
       )}
 
+      {current.length > 0 && (
       <section>
-        <h2 className="mb-4 text-2xl font-bold">Current enrolments</h2>
+        <h2 className="mb-4 text-2xl font-bold">Other class enrolments</h2>
         {current.length ? (
           <ul className="space-y-3">
             {current.map((r) => {
@@ -177,12 +269,13 @@ export default async function PortalHome() {
           <div className="card p-8 text-center">
             <GraduationCap className="mx-auto h-8 w-8 text-zinc-500" aria-hidden="true" />
             <p className="mt-3 text-zinc-400">No current enrolments yet.</p>
-            <Link href="/portal/classes" className="mt-2 inline-block text-brand-300 hover:text-white">
-              Browse classes →
+            <Link href="/portal/book" className="mt-2 inline-block text-brand-300 hover:text-white">
+              Book classes →
             </Link>
           </div>
         )}
       </section>
+      )}
 
       <Link href="/app" className="hide-in-app card flex items-center justify-between gap-4 p-5 hover:border-brand/60">
         <span>

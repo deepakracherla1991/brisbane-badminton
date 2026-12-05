@@ -24,6 +24,9 @@ export type Student = {
   level?: string | null;
   experience?: string | null;
   medical?: string | null;
+  sibling_order?: number | null;
+  active?: boolean;
+  photo_consent?: boolean | null;
 };
 
 export type Term = {
@@ -32,6 +35,7 @@ export type Term = {
   starts_on: string;
   ends_on: string;
   is_active: boolean;
+  status?: "draft" | "open" | "closed" | "archived";
 };
 
 export type AcademyClass = {
@@ -51,6 +55,8 @@ export type AcademyClass = {
   min_age: number | null;
   max_age: number | null;
   is_published: boolean;
+  levels?: string[];
+  invite_only?: boolean;
 };
 
 export type Enrolment = {
