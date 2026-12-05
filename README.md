@@ -68,7 +68,30 @@ The site can be installed on phones as an app (a Progressive Web App), with no a
 
 Every website update is in the app straight away.
 
+## Term class booking (`/portal/book`)
+
+Term group training and the Advanced Squad are booked in the member portal, following the booking system specification (phase 1):
+
+1. **Child**: pick one of the family's children (their level must be set).
+2. **Plan**: plans for the open term, with the price after discounts. Advanced Squad only shows for invited players.
+3. **Classes**: filter by day; only classes that suit the child's level and the plan are shown, with places left. The plan fixes how many classes a week (Starter and Foundation 1, Development 2, Performance 3, Elite up to 7). If any chosen class is full, the booking joins the waiting list instead and nothing is charged.
+4. **Review & pay**: card (Square, place held 30 minutes), bank transfer or PlayOn voucher (receipt upload).
+
+The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) recalculates everything: class count, level, invite, duplicates, capacity, and the price snapshot. Sibling discount ($25 for the 2nd child, $50 for the 3rd+, by the family order staff set) and early bird ($25 up to the term's deadline) stack, never below $0.
+
+**Staff** (Portal → admin):
+- **Terms & classes**: term status (draft → open → closed → archived, only one open), term settings (early bird and sibling amounts), duplicate a term, classes with levels, capacity and invite-only.
+- **Plans**: price, lessons, classes a week, make-ups, discounts, offered or not, per term.
+- **Bookings**: review receipts, approve, part paid, reject, refund, cancel, move a waitlisted booking into its classes, staff notes, full history (audit log).
+- **Families**: family order for sibling discounts and Advanced Squad invites.
+
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+
+Not built yet (spec phases 3–5): make-ups, attendance, reminders, automatic waitlist offers, holiday camp packages.
+
 ## Academy enrolment form (`/academy/enrol`)
+
+Now an information page (timetable, plans, term dates, camps). All enrolment happens in the member portal: term classes at `/portal/book`, trial lessons and holiday camps at `/portal/camps` (the original form, moved into the portal). Every "Enrol now" button goes to `/portal/book`. (The text below describes the original form.)
 
 Replaces the Google Form and Google Sheet for term group-training enrolments. Every "Enrol now" button on the site opens it.
 

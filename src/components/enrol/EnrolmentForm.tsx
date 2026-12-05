@@ -141,12 +141,15 @@ export function EnrolmentForm({
   students: initialStudents,
   enrolledByTerm,
   cardEnabled = false,
+  allowedPrograms,
 }: {
   member: MemberDetails;
   students: Student[];
   /** Student ids already enrolled, keyed by term name. */
   enrolledByTerm: Record<string, string[]>;
   cardEnabled?: boolean;
+  /** Limit the programs offered (term classes are booked in the member portal). */
+  allowedPrograms?: ProgramId[];
 }) {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>(initialStudents);
@@ -455,7 +458,7 @@ export function EnrolmentForm({
                     set("planId", "");
                   }}
                   placeholder="Choose a program…"
-                  options={programs.map((p) => ({ value: p.id, label: p.name }))}
+                  options={programs.filter((p) => !allowedPrograms || allowedPrograms.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))}
                   error={errors.program}
                 />
               </Field>

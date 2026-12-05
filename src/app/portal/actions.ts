@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
-import { classTime, formatPrice } from "@/lib/portal/format";
-import { sendEnrolmentEmail, sendPromotedEmails } from "@/lib/email";
-import type { AcademyClass, Enrolment, FormState, Promotion, Term } from "@/lib/portal/types";
+import { sendPromotedEmails } from "@/lib/email";
+import { playerOptions } from "@/content/enrolment";
+import type { FormState, Promotion } from "@/lib/portal/types";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
@@ -32,17 +32,37 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
 
 function studentFields(fd: FormData) {
   const dob = str(fd, "date_of_birth");
+  const level = str(fd, "level");
+  const consent = str(fd, "photo_consent");
   return {
     full_name: str(fd, "full_name").slice(0, 120),
     date_of_birth: /^\d{4}-\d{2}-\d{2}$/.test(dob) ? dob : null,
+    level: playerOptions.level.includes(level) ? level : null,
+    medical: str(fd, "medical").slice(0, 1000) || null,
+    photo_consent: consent === "yes" ? true : consent === "no" ? false : null,
     notes: str(fd, "notes").slice(0, 1000) || null,
   };
+}
+
+/** Warn before adding a second child with the same name and date of birth. */
+async function isDuplicateChild(ownerId: string, name: string, dob: string | null, exceptId?: string) {
+  const supabase = await createClient();
+  let q = supabase.from("students").select("id").eq("owner_id", ownerId).ilike("full_name", name.replace(/[%_\\]/g, "\\$&"));
+  q = dob ? q.eq("date_of_birth", dob) : q.is("date_of_birth", null);
+  if (exceptId) q = q.neq("id", exceptId);
+  const { data } = await q.limit(1);
+  return !!data?.length;
 }
 
 export async function addStudent(_: FormState, fd: FormData): Promise<FormState> {
   const profile = await requireUser("/portal/students");
   const fields = studentFields(fd);
-  if (!fields.full_name) return { error: "Please enter the student's name." };
+  if (!fields.full_name) return { error: "Please enter the child's name." };
+  if (!fields.date_of_birth) return { error: "Please enter the date of birth." };
+  if (!fields.level) return { error: "Please choose the current playing level." };
+  if (fd.get("confirm_duplicate") !== "on" && (await isDuplicateChild(profile.id, fields.full_name, fields.date_of_birth))) {
+    return { error: `${fields.full_name} with this date of birth is already in your family. Tick "Add anyway" if this is a different child.` };
+  }
   const supabase = await createClient();
   const { error } = await supabase.from("students").insert({ ...fields, owner_id: profile.id });
   if (error) return { error: "Couldn't add the student. Please try again." };
@@ -70,44 +90,19 @@ export async function deleteStudent(_: FormState, fd: FormData): Promise<FormSta
     .select("id", { count: "exact", head: true })
     .eq("student_id", id)
     .neq("status", "withdrawn");
-  if (count) return { error: "This student is still enrolled or waitlisted. Withdraw them from their classes first." };
+  if (count) return { error: "This child still has active bookings or classes. Cancel them first, or contact the academy." };
+  // Children with booking history are kept (marked inactive) so past records stay intact.
+  const { count: history } = await supabase.from("bookings").select("id", { count: "exact", head: true }).eq("student_id", id);
+  if (history) {
+    const { error } = await supabase.from("students").update({ active: false }).eq("id", id);
+    if (error) return { error: "Couldn't remove the child. Please try again." };
+    refresh();
+    return { success: "Removed from your family. Past bookings are kept on record." };
+  }
   const { error } = await supabase.from("students").delete().eq("id", id);
   if (error) return { error: "Couldn't remove the student. Please try again." };
   refresh();
   return { success: "Student removed." };
-}
-
-export async function enrol(_: FormState, fd: FormData): Promise<FormState> {
-  const profile = await requireUser("/portal/classes");
-  const classId = str(fd, "class_id");
-  const studentId = str(fd, "student_id");
-  if (!studentId) return { error: "Choose who you're enrolling." };
-  if (!profile.phone) return { error: "Please add your mobile number on the Account page before enrolling, so our coaches can reach you." };
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("enrol_student", { p_class_id: classId, p_student_id: studentId }).single<Enrolment>();
-  if (error || !data) return { error: error?.message ?? "Couldn't enrol. Please try again." };
-
-  const [{ data: cls }, { data: student }] = await Promise.all([
-    supabase.from("classes").select("*, terms(name)").eq("id", classId).single<AcademyClass & { terms: Pick<Term, "name"> }>(),
-    supabase.from("students").select("full_name").eq("id", studentId).single<{ full_name: string }>(),
-  ]);
-  if (cls && student) {
-    await sendEnrolmentEmail(profile.email, {
-      status: data.status === "enrolled" ? "enrolled" : "waitlisted",
-      studentName: student.full_name,
-      className: [cls.name, cls.level].filter(Boolean).join(" – "),
-      when: classTime(cls),
-      termName: cls.terms.name,
-      price: formatPrice(cls.price_cents),
-      origin: await getOrigin(),
-    });
-  }
-  refresh();
-  const who = student?.full_name ?? "Your student";
-  return data.status === "enrolled"
-    ? { success: `${who} is enrolled! We've emailed you a confirmation.` }
-    : { success: `This class is full, so ${who} is on the waitlist. We'll email you if a place opens up.` };
 }
 
 export async function withdraw(_: FormState, fd: FormData): Promise<FormState> {

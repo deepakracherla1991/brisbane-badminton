@@ -48,7 +48,8 @@ export const site = {
     /** Online court booking (YepBooking). */
     bookCourt: "https://badmintonbrisbane.yepbooking.com.au/",
     /** Academy enrolment form. */
-    academyEnrol: "/academy/enrol",
+    academyEnrol: "/portal/book",
+    academyClasses: "/academy/enrol",
     portal: "/portal",
     // TODO: replace with the club registration form URL.
     clubJoin: "/club#join",

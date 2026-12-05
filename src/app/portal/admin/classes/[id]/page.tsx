@@ -10,11 +10,13 @@ import { AdminWithdrawButton } from "@/components/portal/AdminWithdrawButton";
 import { ActionForm, SubmitButton } from "@/components/portal/forms";
 import { deleteClass } from "../../actions";
 import type { AcademyClass, Enrolment, Profile, Student, Term } from "@/lib/portal/types";
+import { BOOKING_PAYMENT_LABELS, type BookingPayment } from "@/lib/booking/types";
 
 export const metadata: Metadata = { title: "Class roster" };
 
 type RosterRow = Enrolment & {
-  students: Pick<Student, "full_name" | "date_of_birth" | "notes"> & { profiles: Pick<Profile, "full_name" | "email" | "phone"> };
+  students: Pick<Student, "full_name" | "date_of_birth" | "notes" | "level" | "medical" | "photo_consent"> & { profiles: Pick<Profile, "full_name" | "email" | "phone"> };
+  bookings: { id: string; reference: string; plan_name: string; payment_status: BookingPayment } | null;
 };
 
 export default async function ClassAdminPage({
@@ -34,7 +36,7 @@ export default async function ClassAdminPage({
     supabase.from("terms").select("*").order("starts_on", { ascending: false }).returns<Term[]>(),
     supabase
       .from("enrolments")
-      .select("*, students(full_name, date_of_birth, notes, profiles(full_name, email, phone))")
+      .select("*, students(full_name, date_of_birth, notes, level, medical, photo_consent, profiles(full_name, email, phone)), bookings(id, reference, plan_name, payment_status)")
       .eq("class_id", id)
       .order("created_at")
       .returns<RosterRow[]>(),
@@ -69,6 +71,16 @@ export default async function ClassAdminPage({
             </>
           )}
         </p>
+        {r.bookings && (
+          <p className="text-xs text-zinc-400">
+            <Link href={`/portal/admin/bookings/${r.bookings.id}`} className="text-brand-300 hover:text-white">
+              {r.bookings.plan_name} · {r.bookings.reference}
+            </Link>{" "}
+            · {r.students.level ?? "level not set"} · {BOOKING_PAYMENT_LABELS[r.bookings.payment_status]}
+          </p>
+        )}
+        {r.students.medical && r.students.medical.toLowerCase() !== "none" && <p className="mt-1 text-xs text-amber-200/80">Medical: {r.students.medical}</p>}
+        {r.students.photo_consent === false && <p className="text-xs text-amber-200/80">No photos or videos</p>}
         {r.students.notes && <p className="mt-1 text-xs text-amber-200/80">Note: {r.students.notes}</p>}
       </div>
     );
@@ -100,7 +112,7 @@ export default async function ClassAdminPage({
                   <li key={r.id} className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <Person r={r} />
                     <div className="flex shrink-0 items-center gap-2">
-                      <PaymentSelect enrolmentId={r.id} value={r.payment_status} />
+                      {!r.bookings && <PaymentSelect enrolmentId={r.id} value={r.payment_status} />}
                       <AdminWithdrawButton enrolmentId={r.id} name={r.students.full_name} />
                     </div>
                   </li>
@@ -126,7 +138,7 @@ export default async function ClassAdminPage({
                 ))}
               </ol>
             ) : (
-              <p className="px-5 py-6 text-zinc-400">No one is waiting. Raise the capacity to enrol waitlisted students automatically.</p>
+              <p className="px-5 py-6 text-zinc-400">No one is waiting. Waiting-list bookings are moved into the class from their booking page.</p>
             )}
           </section>
 

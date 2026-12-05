@@ -1,19 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Check, Lock, MapPin, Mail, Phone } from "lucide-react";
-import { getFamily } from "@/lib/enrolment/family";
-import { EnrolmentForm } from "@/components/enrol/EnrolmentForm";
+import { CalendarDays, Lock, MapPin, Mail, Phone } from "lucide-react";
 import { PageHero } from "@/components/ui";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/portal/auth";
-import { isSquareConfigured } from "@/lib/square";
-import { isAdminClientConfigured } from "@/lib/supabase/admin";
 import { advancedSession, campPricePerWeekCents, enrolmentTerm, familyDiscountNote, kidsSessions, openTerms, plans, programStructure, terms } from "@/content/enrolment";
 import { site } from "@/content/site";
 
 export const metadata: Metadata = {
-  title: "Academy enrolment 2027",
-  description: `Enrol in Brisbane Badminton Academy for ${enrolmentTerm.name}: kids group training, Advanced Squad, trial lessons and school holiday camps.`,
+  title: "Academy classes 2027",
+  description: `Brisbane Badminton Academy classes for ${enrolmentTerm.name}: weekly timetable, training plans, term dates and holiday camps. Enrol in the member portal.`,
 };
 
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-AU")}`;
@@ -24,16 +20,14 @@ const byDay = kidsSessions.reduce<Record<string, string[]>>((acc, s) => {
 
 export default async function EnrolPage() {
   const profile = isSupabaseConfigured ? await getCurrentProfile().catch(() => null) : null;
-  const family = profile ? await getFamily(profile.id) : null;
   const member = profile
     ? { name: profile.full_name, email: profile.email, phone: profile.phone ?? "", emergency: profile.emergency_contact ?? "", suburb: profile.suburb ?? "" }
     : null;
-  const next = encodeURIComponent("/academy/enrol");
 
   return (
     <>
       <PageHero
-        eyebrow="Academy enrolment"
+        eyebrow="Academy classes"
         title={openTerms.length ? `${openTerms.map((t) => t.name).join(" & ")} enrolments open` : "Academy enrolment"}
         intro={`${openTerms.length ? `${enrolmentTerm.name}: ${enrolmentTerm.dates} (${enrolmentTerm.weeks} weeks). ` : ""}Group training, Advanced Squad, trial lessons and school holiday camps. Beginners welcome.`}
         image="/images/academy/training2.jpg"
@@ -112,7 +106,7 @@ export default async function EnrolPage() {
             <div className="card p-6">
               <h2 className="text-xl font-bold">School holiday camps 2027–28</h2>
               <p className="mt-1 text-sm text-zinc-400">
-                {campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week. ` : ""}Book camps for the holidays after an open term using the form below.
+                {campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week. ` : ""}Book camps in the member portal under Trials &amp; camps.
               </p>
               <ul className="mt-3 space-y-3 text-sm">
                 {terms
@@ -131,46 +125,57 @@ export default async function EnrolPage() {
             </div>
           </div>
 
-          {/* Form */}
-          <div id="form" className="scroll-mt-24">
-            {isSupabaseConfigured && member && family ? (
-              <EnrolmentForm
-                member={member}
-                students={family.students}
-                enrolledByTerm={family.enrolledByTerm}
-                cardEnabled={isSquareConfigured && isAdminClientConfigured}
-              />
-            ) : isSupabaseConfigured ? (
-              <div className="card mx-auto max-w-2xl p-6 text-center sm:p-10">
-                <Lock className="mx-auto h-10 w-10 text-brand-300" aria-hidden="true" />
-                <h2 className="mt-4 text-3xl font-bold">Sign in to enrol</h2>
-                <p className="mx-auto mt-3 max-w-lg text-zinc-300">
-                  Academy enrolment is for members. Sign in or create a free account. Your details and your children are saved, so you can enrol the whole family
-                  in a few taps, this term and next.
-                </p>
-                <ul className="mx-auto mt-6 grid max-w-lg gap-2 text-left text-sm text-zinc-300 sm:grid-cols-3">
-                  {["Enrol several children at once", "Sibling discounts applied automatically", "Track enrolments and payments"].map((t) => (
-                    <li key={t} className="flex gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" /> {t}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-8 flex flex-wrap justify-center gap-3">
-                  <Link href={`/portal/login?next=${next}`} className="rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
-                    Sign in
-                  </Link>
-                  <Link href={`/portal/register?next=${next}`} className="rounded-full border border-white/25 px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-white/5">
-                    Create an account
-                  </Link>
+          {/* All enrolment happens in the member portal */}
+          <div id="enrol" className="scroll-mt-24 space-y-4">
+            <div>
+              <h2 className="text-2xl font-bold">Ready to enrol?</h2>
+              <p className="mt-1 text-zinc-400">
+                All enrolments, payments and changes are managed in the member portal.{" "}
+                {member ? "You're signed in." : "Sign in or create a free account to continue."}
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {[
+                {
+                  href: "/portal/book",
+                  title: "Term group training & Advanced Squad",
+                  body: "Choose your child, pick a plan, then choose their classes by day. See places left and your sibling and early-bird discounts before you pay.",
+                  cta: "Book classes",
+                },
+                {
+                  href: "/portal/camps",
+                  title: "Trial lessons & holiday camps",
+                  body: "Book a one-off trial lesson, or choose the school holiday camp weeks you'd like.",
+                  cta: "Book trial or camp",
+                },
+              ].map((c) => (
+                <div key={c.href} className="card flex flex-col justify-between gap-5 border-brand/40 bg-brand/5 p-6">
+                  <div>
+                    <h3 className="text-xl font-bold">{c.title}</h3>
+                    <p className="mt-2 text-sm text-zinc-300">{c.body}</p>
+                  </div>
+                  {isSupabaseConfigured ? (
+                    <Link
+                      href={member ? c.href : `/portal/login?next=${encodeURIComponent(c.href)}`}
+                      className="self-start rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600"
+                    >
+                      {member ? c.cta : "Sign in to continue"}
+                    </Link>
+                  ) : (
+                    <p className="text-sm text-zinc-400">
+                      Online enrolment is being set up. Email {site.contact.email} or call {site.contact.phones[0].display}.
+                    </p>
+                  )}
                 </div>
-              </div>
-            ) : (
-              <div className="card p-8 text-center">
-                <h2 className="text-2xl font-bold">Online enrolment is being set up</h2>
-                <p className="mt-2 text-zinc-400">
-                  Please email {site.contact.email} or call {site.contact.phones[0].display} to enrol for {enrolmentTerm.name}.
-                </p>
-              </div>
+              ))}
+            </div>
+            {isSupabaseConfigured && !member && (
+              <p className="flex items-center gap-2 text-sm text-zinc-400">
+                <Lock className="h-4 w-4" aria-hidden="true" /> New here?{" "}
+                <Link href={`/portal/register?next=${encodeURIComponent("/portal/book")}`} className="text-brand-300 hover:text-white">
+                  Create a free account
+                </Link>
+              </p>
             )}
           </div>
 

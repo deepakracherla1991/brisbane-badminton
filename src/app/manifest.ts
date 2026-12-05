@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "My classes", url: "/portal", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Enrol in a class", url: "/portal/classes", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Book classes", url: "/portal/book", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Court hire", url: "/court-hire", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };

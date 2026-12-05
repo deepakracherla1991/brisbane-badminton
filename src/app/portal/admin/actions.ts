@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
 import { sendPromotedEmails } from "@/lib/email";
 import type { FormState, PaymentStatus, Promotion } from "@/lib/portal/types";
+import { playerOptions } from "@/content/enrolment";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const optInt = (fd: FormData, key: string) => {
@@ -36,22 +37,11 @@ export async function createTerm(_: FormState, fd: FormData): Promise<FormState>
   if (!isDate(starts) || !isDate(ends) || ends < starts) return { error: "Enter valid start and end dates." };
 
   const supabase = await createClient();
-  if (active) await supabase.from("terms").update({ is_active: false }).eq("is_active", true);
-  const { error } = await supabase.from("terms").insert({ name, starts_on: starts, ends_on: ends, is_active: active });
+  if (active) await supabase.from("terms").update({ status: "closed" }).eq("status", "open");
+  const { error } = await supabase.from("terms").insert({ name, starts_on: starts, ends_on: ends, status: active ? "open" : "draft" });
   if (error) return { error: error.message };
   refresh();
   return { success: `${name} created.` };
-}
-
-export async function setActiveTerm(_: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
-  const id = str(fd, "id");
-  const supabase = await createClient();
-  await supabase.from("terms").update({ is_active: false }).neq("id", id);
-  const { error } = await supabase.from("terms").update({ is_active: true }).eq("id", id);
-  if (error) return { error: error.message };
-  refresh();
-  return { success: "Term is now open for enrolments." };
 }
 
 function classFields(fd: FormData) {
@@ -72,6 +62,8 @@ function classFields(fd: FormData) {
     min_age: optInt(fd, "min_age"),
     max_age: optInt(fd, "max_age"),
     is_published: fd.get("is_published") === "on",
+    levels: fd.getAll("levels").map(String).filter((l) => playerOptions.level.includes(l)),
+    invite_only: fd.get("invite_only") === "on",
   };
 }
 

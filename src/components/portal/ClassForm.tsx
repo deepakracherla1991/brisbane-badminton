@@ -1,7 +1,7 @@
 import { ActionForm, SubmitButton, inputClass, labelClass } from "./forms";
 import { DAY_OPTIONS } from "@/lib/portal/format";
 import { saveClass } from "@/app/portal/admin/actions";
-import { site } from "@/content/site";
+import { playerOptions } from "@/content/enrolment";
 import type { AcademyClass, Term } from "@/lib/portal/types";
 
 export function ClassForm({ terms, cls, defaultTermId }: { terms: Term[]; cls?: AcademyClass; defaultTermId?: string }) {
@@ -16,19 +16,16 @@ export function ClassForm({ terms, cls, defaultTermId }: { terms: Term[]; cls?: 
             {terms.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
-                {t.is_active ? " (open)" : ""}
+                {t.status === "open" ? " (open)" : t.status === "draft" ? " (draft)" : ""}
               </option>
             ))}
           </select>
         </label>
         <label className={labelClass}>
           Program
-          <select name="program" required defaultValue={v?.program ?? site.academy.programs[0].slug} className={inputClass}>
-            {site.academy.programs.map((p) => (
-              <option key={p.slug} value={p.slug}>
-                {p.name}
-              </option>
-            ))}
+          <select name="program" required defaultValue={v?.program === "advanced" ? "advanced" : "kids"} className={inputClass}>
+            <option value="kids">Group training (Starter to Elite plans)</option>
+            <option value="advanced">Advanced Squad plan</option>
           </select>
         </label>
         <label className={labelClass}>
@@ -70,17 +67,27 @@ export function ClassForm({ terms, cls, defaultTermId }: { terms: Term[]; cls?: 
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>
             Capacity
-            <input name="capacity" type="number" min={1} required defaultValue={v?.capacity ?? 16} className={inputClass} />
+            <input name="capacity" type="number" min={1} required defaultValue={v?.capacity ?? 6} className={inputClass} />
           </label>
           <label className={labelClass}>
             Sessions
             <input name="sessions" type="number" min={1} required defaultValue={v?.sessions ?? 10} className={inputClass} />
           </label>
         </div>
-        <label className={labelClass}>
-          Term fee (AUD)
-          <input name="price" type="number" min={0} step="0.01" required defaultValue={v ? (v.price_cents / 100).toFixed(2) : ""} className={inputClass} />
-        </label>
+        {/* Prices come from the term's plans; this legacy per-class fee is kept as-is. */}
+        <input type="hidden" name="price" value={v ? (v.price_cents / 100).toFixed(2) : "0"} />
+        <fieldset className="sm:col-span-2">
+          <legend className={labelClass}>
+            Student levels allowed <span className="text-zinc-500">(none ticked = all levels)</span>
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-3">
+            {playerOptions.level.map((l) => (
+              <label key={l} className="flex items-center gap-2 text-sm text-zinc-300">
+                <input type="checkbox" name="levels" value={l} defaultChecked={v?.levels?.includes(l)} className="h-4 w-4 accent-[#d92027]" /> {l}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>
             Min age
@@ -95,6 +102,10 @@ export function ClassForm({ terms, cls, defaultTermId }: { terms: Term[]; cls?: 
       <label className="flex items-center gap-2 text-sm text-zinc-300">
         <input type="checkbox" name="is_published" defaultChecked={v?.is_published ?? true} className="h-4 w-4 accent-[#d92027]" />
         Published (visible to customers)
+      </label>
+      <label className="flex items-center gap-2 text-sm text-zinc-300">
+        <input type="checkbox" name="invite_only" defaultChecked={v?.invite_only ?? false} className="h-4 w-4 accent-[#d92027]" />
+        Invite only (only children with a squad invite can book)
       </label>
       <SubmitButton>{v ? "Save class" : "Create class"}</SubmitButton>
     </ActionForm>

@@ -37,40 +37,6 @@ async function send(to: string, subject: string, html: string) {
   if (error) console.error(`[email] Failed to send "${subject}" to ${to}: ${error.message}`);
 }
 
-type ClassInfo = { studentName: string; className: string; when: string; termName: string; price: string; origin: string };
-
-export async function sendEnrolmentEmail(to: string, info: ClassInfo & { status: "enrolled" | "waitlisted" }) {
-  const s = (v: string) => `<strong>${escape(v)}</strong>`;
-  if (info.status === "enrolled") {
-    await send(
-      to,
-      `Enrolment confirmed: ${info.studentName} – ${info.className}`,
-      layout(
-        "You're enrolled!",
-        [
-          `${s(info.studentName)} is enrolled in ${s(info.className)} for ${escape(info.termName)}.`,
-          `When: ${escape(info.when)}<br>Fee: ${escape(info.price)}`,
-          `Your place is confirmed. ${escape(site.academy.paymentInstructions)}`,
-        ],
-        { label: "View my classes", url: `${info.origin}/portal` },
-      ),
-    );
-  } else {
-    await send(
-      to,
-      `Waitlisted: ${info.studentName} – ${info.className}`,
-      layout(
-        "You're on the waitlist",
-        [
-          `${s(info.className)} (${escape(info.when)}) is currently full, so ${s(info.studentName)} has been added to the waitlist for ${escape(info.termName)}.`,
-          `If a place opens up we'll move ${escape(info.studentName)} into the class automatically and email you straight away.`,
-        ],
-        { label: "View my classes", url: `${info.origin}/portal` },
-      ),
-    );
-  }
-}
-
 export async function sendPromotedEmails(promotions: { email: string; student_name: string; class_name: string }[], origin: string) {
   await Promise.all(
     promotions.map((p) =>
@@ -187,4 +153,38 @@ export async function sendEnrolmentReceived(e: {
       url: `${e.origin}/portal/admin/enrolments`,
     }),
   );
+}
+
+const ACADEMY_INBOX = process.env.ACADEMY_NOTIFY_EMAIL ?? site.contact.email;
+
+/** Booking pending / received / paid / waiting list: email the parent (and the academy for new bookings). */
+export async function sendBookingEmail(b: {
+  kind: "received" | "paid" | "waitlisted" | "approved" | "rejected";
+  to: string;
+  parentName: string;
+  childName: string;
+  reference: string;
+  termName: string;
+  planName: string;
+  classes: string[];
+  totalCents: number;
+  paymentMethod: string;
+  note?: string;
+  origin: string;
+}) {
+  const s = (v: string) => `<strong>${escape(v)}</strong>`;
+  const money = `$${(b.totalCents / 100).toLocaleString("en-AU", { minimumFractionDigits: b.totalCents % 100 ? 2 : 0 })}`;
+  const details = `Reference: ${s(b.reference)}<br>Term: ${escape(b.termName)}<br>Plan: ${escape(b.planName)}<br>Classes: ${b.classes.map(escape).join("; ")}<br>Amount: ${escape(money)}`;
+  const method = paymentMethods.find((m) => m.id === b.paymentMethod)?.label ?? b.paymentMethod;
+  const copy = {
+    received: { subject: `Booking received: ${b.childName} – ${b.reference}`, title: "Booking received", lead: `${s(b.childName)}'s place is reserved. We're checking your payment (${escape(method)}) and will confirm shortly.` },
+    paid: { subject: `Booking confirmed: ${b.childName} – ${b.reference}`, title: "Payment received, you're booked in!", lead: `Thanks! We've received your card payment and ${s(b.childName)} is booked in.` },
+    waitlisted: { subject: `Waiting list: ${b.childName} – ${b.reference}`, title: "You're on the waiting list", lead: `A class you chose is full, so ${s(b.childName)} is on the waiting list. No payment is taken until a place is offered and accepted.` },
+    approved: { subject: `Payment approved: ${b.childName} – ${b.reference}`, title: "Payment approved, you're booked in!", lead: `We've checked your payment and ${s(b.childName)}'s booking is confirmed.` },
+    rejected: { subject: `Payment needs attention: ${b.reference}`, title: "We couldn't verify your payment", lead: `We couldn't match the payment for ${s(b.childName)}'s booking.${b.note ? ` Note from the academy: ${escape(b.note)}` : ""} Please reply to this email or call us.` },
+  }[b.kind];
+  await send(b.to, copy.subject, layout(copy.title, [`Hi ${escape(b.parentName.split(" ")[0] || "there")},`, copy.lead, details], { label: "View my bookings", url: `${b.origin}/portal` }));
+  if (b.kind === "received" || b.kind === "paid" || b.kind === "waitlisted") {
+    await send(ACADEMY_INBOX, `New booking ${b.reference}: ${b.childName} (${b.planName})`, layout(`New booking: ${b.childName}`, [`Parent: ${escape(b.parentName)} (${escape(b.to)})`, `Status: ${escape(copy.title)} · ${escape(method)}`, details], { label: "Open in admin", url: `${b.origin}/portal/admin/bookings` }));
+  }
 }
