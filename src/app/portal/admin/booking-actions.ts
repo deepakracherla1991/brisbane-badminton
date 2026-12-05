@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
+import { formatPrice } from "@/lib/portal/format";
 import { sendBookingEmail } from "@/lib/email";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
 import type { Booking, Plan, TermStatus } from "@/lib/booking/types";
@@ -200,9 +201,55 @@ export async function updateBooking(_: FormState, fd: FormData): Promise<FormSta
     .single<BookingJoined>();
   if (!b) return { error: "Booking not found." };
 
-  const emailParent = async (kind: "approved" | "rejected") =>
-    sendBookingEmail({
-      kind,
+  let patch: Partial<Booking> = {};
+  let message = "Saved.";
+  let emailApproved = false;
+  switch (action) {
+    case "approve": {
+      // The amount received must be recorded. The full amount confirms the booking; less is part paid.
+      if (b.status === "waitlisted") return { error: "This booking is on the waiting list. Move it into the class first." };
+      const amount = cents(str(fd, "amount"));
+      if (Number.isNaN(amount) || amount <= 0) return { error: "Enter the amount received." };
+      const paid = b.paid_cents + amount;
+      if (paid >= b.total_cents) {
+        patch = { payment_status: "paid", paid_cents: paid, paid_at: new Date().toISOString(), status: b.status === "reserved" || b.status === "pending_payment" ? "confirmed" : b.status };
+        message = `Recorded ${formatPrice(amount)}. Payment approved and booking confirmed; the parent has been emailed.`;
+        emailApproved = true;
+      } else {
+        patch = { payment_status: "part_paid", paid_cents: paid };
+        message = `Recorded ${formatPrice(amount)}. ${formatPrice(b.total_cents - paid)} still owing.`;
+      }
+      break;
+    }
+    case "place": {
+      // Move a waiting-list booking into its classes if there is room now.
+      for (const e of b.enrolments) {
+        const { count } = await supabase.from("enrolments").select("id", { count: "exact", head: true }).eq("class_id", e.class_id).eq("status", "enrolled");
+        if ((count ?? 0) >= e.classes.capacity) return { error: `${e.classes.name} is still full. Raise its capacity first.` };
+      }
+      const { error } = await supabase.from("enrolments").update({ status: "enrolled" }).eq("booking_id", id).eq("status", "waitlisted");
+      if (error) return { error: error.message };
+      patch = { status: "reserved" };
+      message = "Moved into the class. Ask the parent to pay, then record the payment.";
+      break;
+    }
+    case "note": {
+      // Notes are kept on the child's profile (staff only), linked to this booking.
+      if (!note) return { error: "Write a note first." };
+      const { error } = await supabase.from("student_notes").insert({ student_id: b.student_id, booking_id: b.id, body: note });
+      if (error) return { error: error.message };
+      refresh();
+      return { success: `Note saved to ${b.students.full_name}'s profile.` };
+    }
+    default:
+      return { error: "Unknown action." };
+  }
+  const { error } = await supabase.from("bookings").update(patch).eq("id", id);
+  if (error) return { error: error.message };
+  await audit(admin.id, `booking.${action}`, "booking", id, { status: b.status, payment_status: b.payment_status, paid_cents: b.paid_cents }, patch);
+  if (emailApproved)
+    await sendBookingEmail({
+      kind: "approved",
       to: b.profiles.email,
       parentName: b.profiles.full_name,
       childName: b.students.full_name,
@@ -212,72 +259,22 @@ export async function updateBooking(_: FormState, fd: FormData): Promise<FormSta
       classes: b.enrolments.map((e) => classLabel(e.classes)),
       totalCents: b.total_cents,
       paymentMethod: b.payment_method,
-      note,
       origin: await getOrigin(),
     });
-
-  let patch: Partial<Booking> = {};
-  let message = "Saved.";
-  switch (action) {
-    case "approve": {
-      if (b.status === "waitlisted") return { error: "This booking is on the waiting list. Move it into the class first." };
-      patch = { payment_status: "paid", paid_cents: b.total_cents, paid_at: new Date().toISOString(), status: b.status === "reserved" || b.status === "pending_payment" ? "confirmed" : b.status };
-      message = "Payment approved and booking confirmed. The parent has been emailed.";
-      break;
-    }
-    case "part_paid": {
-      const amount = cents(str(fd, "amount"));
-      if (Number.isNaN(amount) || amount <= 0 || amount >= b.total_cents) return { error: "Enter the amount received (less than the total)." };
-      patch = { payment_status: "part_paid", paid_cents: amount };
-      message = "Recorded as part paid.";
-      break;
-    }
-    case "reject": {
-      if (!note) return { error: "Add a note for the parent explaining what's needed." };
-      patch = { payment_status: "pending" };
-      message = "Payment marked as not verified. The parent has been emailed.";
-      break;
-    }
-    case "refund": {
-      if (!note) return { error: "A reason is required for refunds." };
-      patch = { payment_status: "refunded" };
-      message = "Recorded as refunded. Refund the money in Square or by bank transfer.";
-      break;
-    }
-    case "cancel": {
-      if (!note) return { error: "A reason is required to cancel a booking." };
-      const { error } = await supabase.rpc("cancel_booking", { p_booking_id: id });
-      if (error) return { error: error.message };
-      await audit(admin.id, "booking.cancel", "booking", id, { status: b.status }, { status: "cancelled" }, note);
-      refresh();
-      return { success: "Booking cancelled and places released." };
-    }
-    case "place": {
-      // Move a waiting-list booking into its classes if there is room now.
-      for (const e of b.enrolments) {
-        const { count } = await supabase.from("enrolments").select("id", { count: "exact", head: true }).eq("class_id", e.class_id).eq("status", "enrolled");
-        if ((count ?? 0) >= e.classes.capacity) return { error: `${e.classes.name} is still full. Raise its capacity first, or cancel another booking.` };
-      }
-      const { error } = await supabase.from("enrolments").update({ status: "enrolled" }).eq("booking_id", id).eq("status", "waitlisted");
-      if (error) return { error: error.message };
-      patch = { status: "reserved" };
-      message = "Moved into the class. Ask the parent to pay, then approve the payment.";
-      break;
-    }
-    case "note":
-      patch = {};
-      break;
-    default:
-      return { error: "Unknown action." };
-  }
-  const notes = note && action === "note" ? [b.admin_notes, `${new Date().toLocaleDateString("en-AU")}: ${note}`].filter(Boolean).join("\n") : b.admin_notes;
-  const { error } = await supabase.from("bookings").update({ ...patch, admin_notes: notes }).eq("id", id);
-  if (error) return { error: error.message };
-  await audit(admin.id, `booking.${action}`, "booking", id, { status: b.status, payment_status: b.payment_status, paid_cents: b.paid_cents }, patch, note);
-  if (action === "approve") await emailParent("approved");
-  if (action === "reject") await emailParent("rejected");
   refresh();
-  return { success: action === "note" ? "Note added." : message };
+  return { success: message };
+}
+
+/** Staff note on a child's profile (from the Families page). */
+export async function addStudentNote(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const body = str(fd, "note").slice(0, 2000);
+  if (!body) return { error: "Write a note first." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("student_notes").insert({ student_id: str(fd, "student_id"), body });
+  if (error) return { error: error.message };
+  refresh();
+  return { success: "Note saved." };
 }
 
 // ---------------------------------------------------------------------------

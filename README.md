@@ -82,10 +82,11 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 **Staff** (Portal → admin):
 - **Terms & classes**: term status (draft → open → closed → archived, only one open), term settings (early bird and sibling amounts), duplicate a term, classes with levels, capacity and invite-only.
 - **Plans**: price, lessons, classes a week, make-ups, discounts, offered or not, per term.
-- **Bookings**: review receipts, approve, part paid, reject, refund, cancel, move a waitlisted booking into its classes, staff notes, full history (audit log).
+- **Bookings**: open a booking (Review & approve), check the receipt, enter the **amount received** (the full amount approves and confirms the booking and emails the parent; less is saved as part paid), move a waitlisted booking into its classes, and see the full history (audit log).
+- **Staff notes** are saved on the child's profile (staff only) from the booking page or the Families page, and shown on both.
 - **Families**: family order for sibling discounts and Advanced Squad invites.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql` and `0010_cancel_notice_setting.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql` and `0011_student_notes.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.

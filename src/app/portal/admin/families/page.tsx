@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { ageFromDob } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass } from "@/components/portal/forms";
-import { updateChildAdmin } from "../booking-actions";
+import { addStudentNote, updateChildAdmin } from "../booking-actions";
 import { sortFamily } from "@/lib/booking/server";
 import type { Profile, Student } from "@/lib/portal/types";
 
@@ -15,11 +15,13 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
   await requireAdmin();
   const { q = "" } = await searchParams;
   const supabase = await createClient();
-  const [{ data: parents }, { data: invites }] = await Promise.all([
+  const [{ data: parents }, { data: invites }, { data: notes }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email, phone, students(*)").order("full_name").limit(500).returns<Parent[]>(),
     supabase.from("squad_invites").select("student_id").returns<{ student_id: string }[]>(),
+    supabase.from("student_notes").select("id, student_id, body, created_at, profiles(full_name)").order("created_at", { ascending: false }).limit(2000).returns<{ id: string; student_id: string; body: string; created_at: string; profiles: { full_name: string } | null }[]>(),
   ]);
   const invited = new Set((invites ?? []).map((i) => i.student_id));
+  const notesFor = (id: string) => (notes ?? []).filter((n) => n.student_id === id);
   const needle = q.trim().toLowerCase();
   const families = (parents ?? [])
     .filter((p) => p.students.length)
@@ -74,6 +76,27 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                       Save
                     </SubmitButton>
                   </ActionForm>
+                  <div className="mt-3 border-t border-line pt-3">
+                    {notesFor(s.id).length > 0 && (
+                      <ul className="mb-3 space-y-1.5 text-sm">
+                        {notesFor(s.id).map((n) => (
+                          <li key={n.id} className="text-zinc-300">
+                            <span className="whitespace-pre-line">{n.body}</span>
+                            <span className="block text-xs text-zinc-500">
+                              {new Date(n.created_at).toLocaleDateString("en-AU", { timeZone: "Australia/Brisbane", day: "numeric", month: "short", year: "numeric" })} · {n.profiles?.full_name ?? "Staff"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <ActionForm action={addStudentNote} resetOnSuccess className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input type="hidden" name="student_id" value={s.id} />
+                      <input name="note" maxLength={2000} placeholder="Add a staff note (only staff can see it)" className={`${inputClass} !mt-0 sm:flex-1`} />
+                      <SubmitButton variant="ghost" className="!py-2 !text-xs">
+                        Save note
+                      </SubmitButton>
+                    </ActionForm>
+                  </div>
                 </li>
               ))}
             </ul>
