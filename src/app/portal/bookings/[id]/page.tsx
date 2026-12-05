@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarX2, ChevronLeft, CreditCard, RefreshCcw, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { requireUser } from "@/lib/portal/auth";
+import { requireParent } from "@/lib/portal/auth";
 import { classTime, formatPrice, formatTime } from "@/lib/portal/format";
 import { isSquareConfigured } from "@/lib/square";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
@@ -41,7 +41,7 @@ type Adjustment = { class_id: string; session_date: string; cancelled: number; m
 
 export default async function ManageBookingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const profile = await requireUser(`/portal/bookings/${id}`);
+  const profile = await requireParent(`/portal/bookings/${id}`);
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("bookings")
@@ -80,7 +80,8 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
   const used = allCredits.length;
   const due = b.total_cents - b.paid_cents;
   const canPayBalance = active && cardEnabled && b.payment_status === "pending" && due > 0;
-  const noticeOk = (date: string, start: string) => sessionStart(date, start).getTime() - now.getTime() >= CANCEL_NOTICE_HOURS * 3600_000;
+  const notice = term.cancel_notice_hours ?? CANCEL_NOTICE_HOURS;
+  const noticeOk = (date: string, start: string) => sessionStart(date, start).getTime() - now.getTime() >= notice * 3600_000;
   const suits = (c: AcademyClass) => c.program === program && (!c.invite_only || invited) && (!c.levels?.length || (level != null && c.levels.includes(level)));
 
   // Upcoming sessions of this booking's classes.
@@ -192,7 +193,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
             <p className="mt-1 text-sm text-zinc-400">
               {limit === 0
                 ? `The ${b.plan_name} doesn't include make-up lessons.`
-                : `Cancel a class at least ${CANCEL_NOTICE_HOURS} hours before it starts and you'll get a class credit for a make-up in another class this term. ${used} of ${limit} cancellations used this term.`}
+                : `Cancel a class at least ${notice} hours before it starts and you'll get a class credit for a make-up in another class this term. ${used} of ${limit} cancellations used this term.`}
             </p>
           </div>
           {limit > 0 && (
@@ -208,7 +209,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
                     {cancelled ? (
                       <span className="text-xs font-semibold text-emerald-300">Cancelled · credit given</span>
                     ) : tooLate ? (
-                      <span className="text-xs text-zinc-500">Less than {CANCEL_NOTICE_HOURS} hours away</span>
+                      <span className="text-xs text-zinc-500">Less than {notice} hours away</span>
                     ) : used >= limit ? (
                       <span className="text-xs text-zinc-500">No cancellations left</span>
                     ) : (

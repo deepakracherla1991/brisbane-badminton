@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { CalendarDays, CreditCard, GraduationCap, UserPlus, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/portal/auth";
+import { redirect } from "next/navigation";
+import { ADMIN_HOME, getCurrentProfile } from "@/lib/portal/auth";
 import { classTime, formatPrice } from "@/lib/portal/format";
 import { PaymentBadge, StatusBadge } from "@/components/portal/badges";
 import { ButtonLink } from "@/components/ui";
@@ -105,6 +106,7 @@ function Landing() {
 export default async function PortalHome() {
   const profile = await getCurrentProfile();
   if (!profile) return <Landing />;
+  if (profile.role === "admin") redirect(ADMIN_HOME);
 
   const supabase = await createClient();
   const [{ data: students }, { data: rows }, { data: forms }, { data: bookings }] = await Promise.all([

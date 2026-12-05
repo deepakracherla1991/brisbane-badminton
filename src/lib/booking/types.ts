@@ -11,6 +11,8 @@ export type BookingTerm = {
   early_bird_deadline: string | null;
   sibling2_cents: number;
   sibling3_cents: number;
+  /** Hours of notice to cancel a class or change a make-up (default 24). */
+  cancel_notice_hours?: number;
 };
 
 export type Plan = {
@@ -155,5 +157,28 @@ export const sessionStart = (date: string, startTime: string) => new Date(`${dat
 export const shortDate = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-/** Hours of notice needed to cancel a class or change a make-up. */
+/** Default hours of notice to cancel a class or change a make-up (each term can set its own). */
 export const CANCEL_NOTICE_HOURS = 24;
+
+/** Parent changes shown on the admin dashboard and bookings page (audit log actions). */
+export const CHANGE_LABELS: Record<string, { label: string; tone: string }> = {
+  "credit.class_cancelled": { label: "Can't make it (credit)", tone: "text-amber-300" },
+  "credit.makeup_booked": { label: "Make-up booked", tone: "text-emerald-300" },
+  "credit.makeup_cancelled": { label: "Make-up cancelled", tone: "text-zinc-300" },
+  "booking.upgraded": { label: "Upgraded", tone: "text-sky-300" },
+};
+
+export type ChangeEntry = {
+  id: number;
+  action: string;
+  created_at: string;
+  entity_id: string;
+  after: { student?: string; class?: string; start_time?: string; date?: string; plan?: string; due_cents?: number } | null;
+};
+
+/** Adds days to a YYYY-MM-DD date. */
+export function addDays(date: string, days: number) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

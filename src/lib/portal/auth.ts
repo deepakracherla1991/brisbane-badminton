@@ -27,3 +27,13 @@ export async function requireAdmin() {
   if (profile.role !== "admin") redirect("/portal");
   return profile;
 }
+
+/** Where admins land in the portal. */
+export const ADMIN_HOME = "/portal/admin/today";
+
+/** Parent-only pages: redirects to login if signed out, and sends admins to the admin dashboard. */
+export async function requireParent(nextPath = "/portal") {
+  const profile = await requireUser(nextPath);
+  if (profile.role === "admin") redirect(ADMIN_HOME);
+  return profile;
+}

@@ -85,12 +85,14 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 - **Bookings**: review receipts, approve, part paid, reject, refund, cancel, move a waitlisted booking into its classes, staff notes, full history (audit log).
 - **Families**: family order for sibling discounts and Advanced Squad invites.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql` and `0010_cancel_notice_setting.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.
 - **Upgrade:** move to a bigger plan in the same term, keep the current classes, add the extra ones, and pay only the difference (card once the original payment is approved, otherwise bank transfer or PlayOn with a receipt). The early-bird discount and family position from the original booking are kept.
-- **Class credits:** cancel a single class at least 24 hours before it starts, up to the plan's make-up limit per term (2, or none on Starter, set per plan under Plans). Each cancellation gives a credit to book one make-up session in any suitable class with a free place in the same term; a make-up can be changed up to 24 hours before. Staff see credits on the booking page and "Upcoming changes" on each class roster.
+- **Class credits:** cancel a single class at least the term's **cancellation notice** before it starts (default 24 hours, set in Term settings under Terms & classes), up to the plan's make-up limit per term (2, or none on Starter, set per plan under Plans). Each cancellation gives a credit to book one make-up session in any suitable class with a free place in the same term; a make-up can be changed up to the same notice before it starts. Staff see credits on the booking page and "Upcoming changes" on each class roster.
+- **Admin accounts only see admin pages** (Today, Bookings, Plans, Families, Terms & classes, Account). Parent pages (My bookings, Book classes, Trials & camps, Family) send admins to Today, which is where admins land after signing in.
+- **Admin → Today** (`/portal/admin/today`): things needing attention (receipts to review, waiting list, card balances owing), today's classes with who is expected, away or coming for a make-up, every booking and parent change made today, and a 7-day overview of absences and make-ups. Parent changes are also listed under Admin → Bookings → **Recent parent changes** and in each booking's history. Parents get a confirmation email for each change; the academy is not emailed about changes.
 
 Not built yet (spec phases 3–5): attendance, reminders, automatic waitlist offers, holiday camp packages.
 

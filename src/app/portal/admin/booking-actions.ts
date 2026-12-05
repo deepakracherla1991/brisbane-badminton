@@ -66,11 +66,13 @@ export async function saveTermSettings(_: FormState, fd: FormData): Promise<Form
     early_bird_deadline: str(fd, "early_bird_deadline") || null,
     sibling2_cents: cents(str(fd, "sibling2")),
     sibling3_cents: cents(str(fd, "sibling3")),
+    cancel_notice_hours: Number(str(fd, "cancel_notice_hours") || 24),
   };
   if (!fields.name) return { error: "Enter a term name." };
   if (!isDate(fields.starts_on) || !isDate(fields.ends_on) || fields.ends_on < fields.starts_on) return { error: "Enter valid start and end dates." };
   if (fields.early_bird_deadline && !isDate(fields.early_bird_deadline)) return { error: "Enter a valid early bird deadline." };
   if ([fields.early_bird_cents, fields.sibling2_cents, fields.sibling3_cents].some((n) => Number.isNaN(n))) return { error: "Enter valid discount amounts." };
+  if (!Number.isInteger(fields.cancel_notice_hours) || fields.cancel_notice_hours < 0 || fields.cancel_notice_hours > 336) return { error: "Cancellation notice must be a whole number of hours between 0 and 336 (2 weeks)." };
   const supabase = await createClient();
   const { data: before } = await supabase.from("terms").select("*").eq("id", id).single();
   const { error } = await supabase.from("terms").update(fields).eq("id", id);
@@ -94,7 +96,7 @@ export async function duplicateTerm(_: FormState, fd: FormData): Promise<FormSta
   if (!source) return { error: "Term not found." };
   const { data: term, error } = await supabase
     .from("terms")
-    .insert({ name, starts_on: starts, ends_on: ends, status: "draft", early_bird_cents: source.early_bird_cents, sibling2_cents: source.sibling2_cents, sibling3_cents: source.sibling3_cents })
+    .insert({ name, starts_on: starts, ends_on: ends, status: "draft", early_bird_cents: source.early_bird_cents, sibling2_cents: source.sibling2_cents, sibling3_cents: source.sibling3_cents, cancel_notice_hours: source.cancel_notice_hours ?? 24 })
     .select("id")
     .single<{ id: string }>();
   if (error || !term) return { error: error?.message ?? "Couldn't create the term." };
