@@ -10,6 +10,7 @@ import { sendBookingEmail } from "@/lib/email";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
 import type { Booking, Plan, TermStatus } from "@/lib/booking/types";
 import type { FormState } from "@/lib/portal/types";
+import { playerOptions } from "@/content/enrolment";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -284,23 +285,26 @@ export async function addStudentNote(_: FormState, fd: FormData): Promise<FormSt
 export async function updateChildAdmin(_: FormState, fd: FormData): Promise<FormState> {
   const admin = await requireAdmin();
   const id = str(fd, "id");
-  const order = str(fd, "sibling_order");
   const invited = fd.get("squad_invite") === "on";
-  const reason = str(fd, "reason").slice(0, 500);
+  const level = str(fd, "level");
+  const consentValue = str(fd, "photo_consent");
+  const consent = consentValue === "yes" ? true : consentValue === "no" ? false : null;
+  if (!playerOptions.level.includes(level)) return { error: "Choose a level." };
   const supabase = await createClient();
   const [{ data: before }, { data: invite }] = await Promise.all([
-    supabase.from("students").select("sibling_order, level").eq("id", id).single<{ sibling_order: number | null; level: string | null }>(),
+    supabase.from("students").select("level, photo_consent").eq("id", id).maybeSingle<{ level: string | null; photo_consent: boolean | null }>(),
     supabase.from("squad_invites").select("student_id").eq("student_id", id).maybeSingle(),
   ]);
   if (!before) return { error: "Child not found." };
-  const siblingOrder = order === "" ? null : Number.parseInt(order, 10);
-  if (siblingOrder != null && !(siblingOrder >= 1 && siblingOrder <= 20)) return { error: "Family order must be between 1 and 20." };
-  if (siblingOrder !== before.sibling_order && !reason) return { error: "Add a reason for changing the family order (it affects discounts)." };
-  const { error } = await supabase.from("students").update({ sibling_order: siblingOrder }).eq("id", id);
-  if (error) return { error: error.message };
+  const changed = level !== before.level || consent !== before.photo_consent;
+  if (changed) {
+    const { error } = await supabase.from("students").update({ level, photo_consent: consent }).eq("id", id);
+    if (error) return { error: error.message };
+  }
   if (invited && !invite) await supabase.from("squad_invites").insert({ student_id: id, invited_by: admin.id });
   if (!invited && invite) await supabase.from("squad_invites").delete().eq("student_id", id);
-  await audit(admin.id, "child.update", "student", id, { ...before, squad_invite: !!invite }, { sibling_order: siblingOrder, squad_invite: invited }, reason);
+  if (invited !== !!invite || changed)
+    await audit(admin.id, "child.update", "student", id, { ...before, squad_invite: !!invite }, { level, photo_consent: consent, squad_invite: invited });
   refresh();
   return { success: "Saved." };
 }

@@ -26,7 +26,7 @@ export default async function StudentsPage() {
       <section>
         <p className="eyebrow mb-2">Family</p>
         <h1 className="text-4xl font-bold">Your children</h1>
-        <p className="mt-2 text-zinc-400">Save each child once. Their details are reused every term. Family order (1st, 2nd, 3rd child) sets sibling discounts.</p>
+        <p className="mt-2 text-zinc-400">Save each child once. Their details are reused every term. Sibling discounts follow the order children are added (1st, 2nd, 3rd child).</p>
 
         <ul className="mt-8 space-y-3">
           {students?.length ? (
@@ -76,9 +76,6 @@ export default async function StudentsPage() {
           <h2 className="text-2xl font-bold">Add a child</h2>
           <ActionForm action={addStudent} resetOnSuccess className="mt-5">
             <StudentFields />
-            <label className="mt-3 flex items-center gap-2 text-xs text-zinc-400">
-              <input type="checkbox" name="confirm_duplicate" className="h-3.5 w-3.5 accent-[#d92027]" /> Add anyway, even if a child with the same name and date of birth exists
-            </label>
             <div className="mt-4">
               <SubmitButton pendingText="Adding…">Add child</SubmitButton>
             </div>

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
 import { sendPromotedEmails } from "@/lib/email";
+import { sendPlacementEmails } from "@/lib/booking/placements";
 import type { FormState, PaymentStatus, Promotion } from "@/lib/portal/types";
 import { playerOptions } from "@/content/enrolment";
 
@@ -96,11 +97,14 @@ export async function saveClass(_: FormState, fd: FormData): Promise<FormState> 
 
   const { error } = await supabase.from("classes").update(fields).eq("id", id);
   if (error) return { error: error.message };
-  // If capacity went up, move people off the waitlist.
+  // If capacity went up, move people off the waitlist (older per-class enrolments).
   const { data: promoted } = await supabase.rpc("promote_waitlist", { p_class_id: id });
   const n = await notifyPromoted(promoted);
+  // Bookings are placed by the database (migration 0012); email those parents.
+  const placed = await sendPlacementEmails(await getOrigin());
   refresh();
-  return { success: n ? `Saved. ${n} waitlisted student${n > 1 ? "s were" : " was"} enrolled and emailed.` : "Saved." };
+  const total = n + placed;
+  return { success: total ? `Saved. ${total} waiting-list booking${total > 1 ? "s were" : " was"} placed and emailed.` : "Saved." };
 }
 
 export async function deleteClass(_: FormState, fd: FormData): Promise<FormState> {
@@ -138,4 +142,20 @@ export async function adminWithdraw(_: FormState, fd: FormData): Promise<FormSta
   const n = await notifyPromoted(data);
   refresh();
   return { success: n ? "Withdrawn. The next student on the waitlist was enrolled and emailed." : "Withdrawn." };
+}
+
+/** Changes how many children a class takes (from the classes table). */
+export async function setClassCapacity(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = str(fd, "id");
+  const capacity = Number.parseInt(str(fd, "capacity"), 10);
+  if (!(capacity >= 1 && capacity <= 200)) return { error: "Enter a number from 1 to 200." };
+  const supabase = await createClient();
+  const { count: enrolled } = await supabase.from("enrolments").select("id", { count: "exact", head: true }).eq("class_id", id).eq("status", "enrolled");
+  if ((enrolled ?? 0) > capacity) return { error: `${enrolled} already booked. Choose ${enrolled} or more.` };
+  const { error } = await supabase.from("classes").update({ capacity }).eq("id", id);
+  if (error) return { error: error.message };
+  const placed = await sendPlacementEmails(await getOrigin());
+  refresh();
+  return { success: placed ? `Saved. ${placed} placed from the waiting list.` : "Saved." };
 }

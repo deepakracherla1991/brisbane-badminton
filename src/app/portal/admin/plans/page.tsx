@@ -67,7 +67,7 @@ function PlanFields({ plan }: { plan?: Plan }) {
         {check("active", "Offered to parents", true)}
         {check("sibling_discount", "Sibling discount", true)}
         {check("early_bird", "Early bird discount", true)}
-        {check("is_main", "Highlight as main plan", false)}
+        {check("is_main", "Highlight as recommended plan", false)}
       </div>
     </div>
   );
@@ -111,7 +111,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                     <span>
                       <span className="font-display text-lg font-bold uppercase text-white">{p.name}</span>
                       {!p.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Not offered</span>}
-                      {p.is_main && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] text-brand-300">Main</span>}
+                      {p.is_main && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] text-brand-300">Recommended</span>}
                       <span className="block text-sm text-zinc-400">
                         {p.lessons} lessons · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
                         {[p.sibling_discount && "sibling", p.early_bird && "early bird"].filter(Boolean).join(" + ") || "no"} discounts

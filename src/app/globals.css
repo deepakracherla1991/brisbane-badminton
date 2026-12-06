@@ -45,3 +45,8 @@
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Date and time fields: dark native pickers, and the built-in icon is replaced by our own (see DateInput). */
+input[type="date"],
+input[type="time"] { color-scheme: dark; }
+input.date-input::-webkit-calendar-picker-indicator { opacity: 0; position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }

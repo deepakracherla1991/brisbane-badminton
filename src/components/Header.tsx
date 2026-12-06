@@ -19,16 +19,21 @@ export function Header() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Admin pages only show the logo: staff use the admin menu below it.
+  const adminArea = pathname.startsWith("/portal/admin");
+
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
     <>
     <header className="sticky top-0 z-50 border-b border-line/80 bg-ink/85 backdrop-blur-md">
       <div className="container-x flex h-16 items-center justify-between gap-4">
-        <Link href="/" aria-label={`${site.name} home`}>
+        <Link href={adminArea ? "/portal/admin/today" : "/"} aria-label={adminArea ? "Admin home" : `${site.name} home`}>
           <Logo priority className="h-8 w-auto sm:h-9" />
         </Link>
 
+        {!adminArea && (
+          <>
         <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex items-center gap-1">
             {site.nav.slice(1).map((item) => (
@@ -71,12 +76,14 @@ export function Header() {
             {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
+          </>
+        )}
       </div>
     </header>
 
       <div
         id="mobile-nav"
-        hidden={!open}
+        hidden={!open || adminArea}
         className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto border-t border-line bg-ink lg:hidden"
       >
         <nav aria-label="Mobile" className="container-x py-6">

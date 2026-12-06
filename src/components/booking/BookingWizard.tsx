@@ -328,7 +328,7 @@ export function BookingWizard({
                     aria-pressed={active}
                     className={`relative rounded-xl border p-4 text-left transition-colors ${active ? "border-brand bg-brand/10" : "border-line hover:border-white/30"}`}
                   >
-                    {p.is_main && <span className="absolute right-3 top-3 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-semibold text-brand-300">Most popular</span>}
+                    {p.is_main && <span className="absolute right-3 top-3 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-semibold text-brand-300">Recommended</span>}
                     <span className="block pr-20 font-display text-lg font-bold uppercase text-white">{p.name}</span>
                     <span className="mt-1 block text-2xl font-bold text-white">
                       {formatPrice(q.total)}

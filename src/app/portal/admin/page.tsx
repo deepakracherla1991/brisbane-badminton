@@ -5,12 +5,15 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { classTime, termDates } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
-import { createTerm } from "./actions";
+import { DateInput } from "@/components/portal/DateInput";
+import { createTerm, setClassCapacity } from "./actions";
 import { duplicateTerm, saveTermSettings, setTermStatus } from "./booking-actions";
-import { TERM_STATUS_LABELS, type BookingTerm, type TermStatus } from "@/lib/booking/types";
+import { TERM_STATUS_LABELS, addDays, brisbaneToday, shortDate, type BookingTerm, type TermStatus } from "@/lib/booking/types";
 import type { AcademyClass, Enrolment } from "@/lib/portal/types";
 
 export const metadata: Metadata = { title: "Terms & classes" };
+
+type WeekCredit = { class_id: string; missed_on: string; makeup_class_id: string | null; makeup_on: string | null };
 
 const statusStyle: Record<TermStatus, string> = {
   draft: "bg-white/10 text-zinc-300",
@@ -44,7 +47,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { data: enrolments } = classIds.length
     ? await supabase.from("enrolments").select("class_id, status").in("class_id", classIds).neq("status", "withdrawn").returns<Pick<Enrolment, "class_id" | "status">[]>()
     : { data: [] as Pick<Enrolment, "class_id" | "status">[] };
+  const { data: credits } = term
+    ? await supabase.from("class_credits").select("class_id, missed_on, makeup_class_id, makeup_on").eq("term_id", term.id).returns<WeekCredit[]>()
+    : { data: [] as WeekCredit[] };
   const { count: activePlans } = term ? await supabase.from("plans").select("id", { count: "exact", head: true }).eq("term_id", term.id).eq("active", true) : { count: 0 };
+
+  // This week's session for each class (today and the next 6 days, within the term).
+  const today = brisbaneToday();
+  const weekDate = (dow: number) => {
+    if (!term) return null;
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(today, i);
+      if (new Date(`${d}T00:00:00Z`).getUTCDay() === dow && d >= term.starts_on && d <= term.ends_on) return d;
+    }
+    return null;
+  };
+  const thisWeek = (c: AcademyClass, enrolled: number) => {
+    const date = weekDate(c.day_of_week);
+    if (!date) return null;
+    const away = (credits ?? []).filter((x) => x.class_id === c.id && x.missed_on === date).length;
+    const makeups = (credits ?? []).filter((x) => x.makeup_class_id === c.id && x.makeup_on === date).length;
+    return { date, away, makeups, attending: enrolled - away + makeups };
+  };
 
   const stats = (id: string) => {
     const rows = (enrolments ?? []).filter((e) => e.class_id === id);
@@ -144,11 +168,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </label>
                 <label className={labelClass}>
                   Starts
-                  <input name="starts_on" type="date" required className={inputClass} />
+                  <DateInput name="starts_on" required className={inputClass} />
                 </label>
                 <label className={labelClass}>
                   Ends
-                  <input name="ends_on" type="date" required className={inputClass} />
+                  <DateInput name="ends_on" required className={inputClass} />
                 </label>
                 <div className="flex items-end">
                   <SubmitButton>Duplicate</SubmitButton>
@@ -165,11 +189,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </label>
                 <label className={labelClass}>
                   Starts
-                  <input name="starts_on" type="date" required className={inputClass} />
+                  <DateInput name="starts_on" required className={inputClass} />
                 </label>
                 <label className={labelClass}>
                   Ends
-                  <input name="ends_on" type="date" required className={inputClass} />
+                  <DateInput name="ends_on" required className={inputClass} />
                 </label>
                 <div className="flex items-end">
                   <SubmitButton>Create draft</SubmitButton>
@@ -188,11 +212,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </label>
               <label className={labelClass}>
                 Starts
-                <input name="starts_on" type="date" required defaultValue={term.starts_on} className={inputClass} />
+                <DateInput name="starts_on" required defaultValue={term.starts_on} className={inputClass} />
               </label>
               <label className={labelClass}>
                 Ends
-                <input name="ends_on" type="date" required defaultValue={term.ends_on} className={inputClass} />
+                <DateInput name="ends_on" required defaultValue={term.ends_on} className={inputClass} />
               </label>
               <label className={labelClass}>
                 Early bird discount ($)
@@ -200,7 +224,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </label>
               <label className={labelClass}>
                 Early bird deadline <span className="text-zinc-500">(blank = off)</span>
-                <input name="early_bird_deadline" type="date" defaultValue={term.early_bird_deadline ?? ""} className={inputClass} />
+                <DateInput name="early_bird_deadline" defaultValue={term.early_bird_deadline ?? ""} className={inputClass} />
               </label>
               <label className={labelClass}>
                 2nd child discount ($)
@@ -228,7 +252,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {term && (
         <section className="card overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="border-b border-line text-xs uppercase tracking-wider text-zinc-500">
               <tr>
                 <th className="px-5 py-3 font-medium">Class</th>
@@ -236,13 +260,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <th className="px-5 py-3 font-medium">Levels</th>
                 <th className="px-5 py-3 font-medium">Coach</th>
                 <th className="px-5 py-3 text-right font-medium">Booked</th>
+                <th className="px-5 py-3 text-right font-medium">This week</th>
                 <th className="px-5 py-3 text-right font-medium">Waiting</th>
+                <th className="px-5 py-3 text-right font-medium">Max kids</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {classes?.length ? (
                 classes.map((c) => {
                   const s = stats(c.id);
+                  const w = thisWeek(c, s.enrolled);
                   return (
                     <tr key={c.id} className="hover:bg-white/[0.03]">
                       <td className="px-5 py-3">
@@ -259,13 +286,36 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       <td className={`px-5 py-3 text-right tabular-nums ${s.enrolled >= c.capacity ? "font-semibold text-amber-300" : "text-white"}`}>
                         {s.enrolled}/{c.capacity}
                       </td>
+                      <td className="px-5 py-3 text-right tabular-nums">
+                        {w ? (
+                          <>
+                            <span className="font-semibold text-white">{w.attending}</span>
+                            <span className="block text-xs text-zinc-500">
+                              {shortDate(w.date)}
+                              {w.away > 0 && ` · ${w.away} away`}
+                              {w.makeups > 0 && ` · +${w.makeups} make-up`}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-zinc-500">No class</span>
+                        )}
+                      </td>
                       <td className="px-5 py-3 text-right tabular-nums text-zinc-300">{s.waitlisted || "—"}</td>
+                      <td className="px-5 py-3 text-right">
+                        <ActionForm action={setClassCapacity} className="ml-auto flex w-40 flex-wrap items-center justify-end gap-1.5 text-left text-xs [&>div]:mt-1 [&>div]:w-full">
+                          <input type="hidden" name="id" value={c.id} />
+                          <input name="capacity" type="number" min={1} max={200} required defaultValue={c.capacity} aria-label={`Max kids for ${c.name}`} className="w-16 rounded-lg border border-line bg-ink px-2 py-1.5 text-right text-white focus:border-brand-300 focus:outline-none" />
+                          <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
+                            Set
+                          </SubmitButton>
+                        </ActionForm>
+                      </td>
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-zinc-400">
+                  <td colSpan={8} className="px-5 py-8 text-center text-zinc-400">
                     No classes in {term.name} yet.
                   </td>
                 </tr>

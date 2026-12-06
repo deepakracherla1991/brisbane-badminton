@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
+import { getOrigin } from "@/lib/portal/origin";
+import { sendPlacementEmails } from "@/lib/booking/placements";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/portal/auth";
 import { PortalNav } from "@/components/portal/PortalNav";
@@ -42,6 +45,11 @@ export default async function PortalLayout({ children }: { children: React.React
     );
   }
   const profile = await getCurrentProfile();
+  if (profile) {
+    // Email any parents whose child was just placed from a waiting list (runs after the page is sent).
+    const origin = await getOrigin();
+    after(() => sendPlacementEmails(origin));
+  }
   return (
     <>
       {profile && (

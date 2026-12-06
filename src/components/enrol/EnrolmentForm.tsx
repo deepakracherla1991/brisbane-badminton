@@ -41,6 +41,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { addChild, submitEnrolment, type SubmitResult } from "@/app/academy/enrol/actions";
 import type { Student } from "@/lib/portal/types";
+import { DateInput } from "@/components/portal/DateInput";
 
 const DRAFT_KEY = "bb-enrol-draft-v3";
 const sessionDays = [...new Set(kidsSessions.map((s) => s.day))];
@@ -687,7 +688,7 @@ export function EnrolmentForm({
                       <input value={newChild.name} onChange={(e) => setNewChild({ ...newChild, name: e.target.value })} maxLength={120} className={`${input} border-line`} />
                     </Field>
                     <Field label="Date of birth" required>
-                      <input type="date" value={newChild.dob} onChange={(e) => setNewChild({ ...newChild, dob: e.target.value })} max={new Date().toISOString().slice(0, 10)} className={`${input} border-line`} />
+                      <DateInput value={newChild.dob} onChange={(e) => setNewChild({ ...newChild, dob: e.target.value })} max={new Date().toISOString().slice(0, 10)} className={`${input} border-line`} />
                     </Field>
                     <Field label="Gender">
                       <Select value={newChild.gender} onChange={(val) => setNewChild({ ...newChild, gender: val })} placeholder="Choose…" options={opts(playerOptions.gender)} />
@@ -725,7 +726,7 @@ export function EnrolmentForm({
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field label="Date of birth" required error={k("dob")}>
-                        <input type="date" value={c.dob} onChange={(e) => setChild(i, "dob", e.target.value)} max={new Date().toISOString().slice(0, 10)} className={`${input} ${border(k("dob"))}`} />
+                        <DateInput value={c.dob} onChange={(e) => setChild(i, "dob", e.target.value)} max={new Date().toISOString().slice(0, 10)} className={`${input} ${border(k("dob"))}`} />
                         {age != null && age >= 0 && <span className="mt-1 block text-xs text-zinc-500">Age {age}</span>}
                       </Field>
                       <Field label="Gender" hint="Useful for competitions and reporting" error={k("gender")}>

@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { sendPlacementEmails } from "@/lib/booking/placements";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/portal/auth";
@@ -51,6 +53,8 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
   if (error || !booking) return { ok: false, error: error?.message ?? "Couldn't make the booking. Please try again." };
 
   const origin = await getOrigin();
+  // Expired card holds may have freed places for waiting-list families.
+  after(() => sendPlacementEmails(origin));
   const [{ data: student }, { data: term }, { data: classes }] = await Promise.all([
     supabase.from("students").select("full_name").eq("id", booking.student_id).single<{ full_name: string }>(),
     supabase.from("terms").select("name").eq("id", booking.term_id).single<{ name: string }>(),

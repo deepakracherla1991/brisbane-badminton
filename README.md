@@ -74,19 +74,20 @@ Term group training and the Advanced Squad are booked in the member portal, foll
 
 1. **Child**: pick one of the family's children (their level must be set).
 2. **Plan**: plans for the open term, with the price after discounts. Advanced Squad only shows for invited players.
-3. **Classes**: filter by day; only classes that suit the child's level and the plan are shown, with places left. The plan fixes how many classes a week (Starter and Foundation 1, Development 2, Performance 3, Elite up to 7). If any chosen class is full, the booking joins the waiting list instead and nothing is charged.
+3. **Classes**: filter by day; only classes that suit the child's level and the plan are shown, with places left. The plan fixes how many classes a week (Starter and Foundation 1, Development 2, Performance 3, Elite up to 7). If any chosen class is full, the booking joins the waiting list instead and nothing is charged. When a place frees up (a booking is cancelled or expires, or staff raise the class limit), the longest-waiting booking whose classes all have room is placed automatically: the parent is emailed and it shows on Admin → Today as "Placed from waiting list".
 4. **Review & pay**: card (Square, place held 30 minutes), bank transfer or PlayOn voucher (receipt upload).
 
-The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) recalculates everything: class count, level, invite, duplicates, capacity, and the price snapshot. Sibling discount ($25 for the 2nd child, $50 for the 3rd+, by the family order staff set) and early bird ($25 up to the term's deadline) stack, never below $0.
+The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) recalculates everything: class count, level, invite, duplicates, capacity, and the price snapshot. Sibling discount ($25 for the 2nd child, $50 for the 3rd+, by the order children were added to the family) and early bird ($25 up to the term's deadline) stack, never below $0.
 
 **Staff** (Portal → admin):
 - **Terms & classes**: term status (draft → open → closed → archived, only one open), term settings (early bird and sibling amounts), duplicate a term, classes with levels, capacity and invite-only.
 - **Plans**: price, lessons, classes a week, make-ups, discounts, offered or not, per term.
 - **Bookings**: open a booking (Review & approve), check the receipt, enter the **amount received** (the full amount approves and confirms the booking and emails the parent; less is saved as part paid), move a waitlisted booking into its classes, and see the full history (audit log).
 - **Staff notes** are saved on the child's profile (staff only) from the booking page or the Families page, and shown on both.
-- **Families**: family order for sibling discounts and Advanced Squad invites.
+- **Families**: each child's level, photo / video consent (parents can't change it once answered), Advanced Squad invites and staff notes.
+- **Terms & classes**: the classes table shows who is coming this week (booked, minus children away, plus make-ups) and a **Max kids** box per class.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql` and `0011_student_notes.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql` and `0012_waitlist_autoplace.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.
