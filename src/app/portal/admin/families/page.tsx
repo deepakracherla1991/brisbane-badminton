@@ -6,6 +6,7 @@ import { ActionForm, SubmitButton, inputClass } from "@/components/portal/forms"
 import { addStudentNote, updateChildAdmin } from "../booking-actions";
 import { sortFamily } from "@/lib/booking/server";
 import type { Profile, Student } from "@/lib/portal/types";
+import { playerOptions } from "@/content/enrolment";
 
 export const metadata: Metadata = { title: "Families" };
 
@@ -33,7 +34,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
         <div>
           <p className="eyebrow mb-2">Admin</p>
           <h1 className="text-4xl font-bold">Families</h1>
-          <p className="mt-2 text-zinc-400">Set the family order used for sibling discounts, and invite players to the Advanced Squad.</p>
+          <p className="mt-2 text-zinc-400">Set each child's level, invite players to the Advanced Squad, and keep staff notes on each child. Sibling discounts follow the order children were added.</p>
         </div>
         <form>
           <input name="q" defaultValue={q} placeholder="Search parent or child" className="w-64 rounded-full border border-line bg-ink px-4 py-2 text-sm text-white placeholder:text-zinc-500" />
@@ -49,7 +50,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
             <ul className="mt-4 space-y-3">
               {sortFamily(p.students.filter((s) => s.active !== false)).map((s, i) => (
                 <li key={s.id} className="rounded-xl border border-line p-4">
-                  <ActionForm action={updateChildAdmin} className="grid gap-3 sm:grid-cols-[1.4fr_120px_auto_1.4fr_auto] sm:items-end">
+                  <ActionForm action={updateChildAdmin} className="grid gap-3 sm:grid-cols-[1fr_170px_150px_auto_auto] sm:items-end">
                     <input type="hidden" name="id" value={s.id} />
                     <div className="text-sm">
                       <p className="font-medium text-white">
@@ -62,15 +63,26 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                       </p>
                     </div>
                     <label className="text-xs text-zinc-400">
-                      Family order
-                      <input name="sibling_order" type="number" min={1} max={20} defaultValue={s.sibling_order ?? ""} placeholder="auto" className={inputClass} />
+                      Level
+                      <select name="level" defaultValue={s.level && playerOptions.level.includes(s.level) ? s.level : ""} className={inputClass}>
+                        <option value="" disabled>
+                          Choose level
+                        </option>
+                        {playerOptions.level.map((l) => (
+                          <option key={l}>{l}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs text-zinc-400">
+                      Photo consent
+                      <select name="photo_consent" defaultValue={s.photo_consent == null ? "" : s.photo_consent ? "yes" : "no"} className={inputClass}>
+                        <option value="">Not answered</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                      </select>
                     </label>
                     <label className="flex items-center gap-2 pb-3 text-sm text-zinc-300">
                       <input type="checkbox" name="squad_invite" defaultChecked={invited.has(s.id)} className="h-4 w-4 accent-[#d92027]" /> Squad invite
-                    </label>
-                    <label className="text-xs text-zinc-400">
-                      Reason (needed if order changes)
-                      <input name="reason" maxLength={500} className={inputClass} />
                     </label>
                     <SubmitButton variant="ghost" className="!py-2 !text-xs">
                       Save

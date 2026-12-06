@@ -165,7 +165,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <CreditCard className="h-5 w-5 text-amber-300" aria-hidden="true" /> {formatPrice(due)} to pay
             </h2>
-            <p className="mt-1 text-sm text-zinc-400">The balance for your upgrade hasn&apos;t been paid yet.</p>
+            <p className="mt-1 text-sm text-zinc-400">This booking has a balance to pay by card.</p>
           </div>
           <ActionForm action={payBalance}>
             <input type="hidden" name="id" value={b.id} />
@@ -237,7 +237,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
             <h2 className="flex items-center gap-2 text-2xl font-bold">
               <Ticket className="h-5 w-5 text-brand-300" aria-hidden="true" /> Class credits & make-ups
             </h2>
-            <p className="mt-1 text-sm text-zinc-400">Use each credit for one make-up session in any suitable class with a free place, before {shortDate(term.ends_on)}.</p>
+            <p className="mt-1 text-sm text-zinc-400">Use each credit for one make-up session in any suitable class with a free place, by {shortDate(term.ends_on)}. Credits can&apos;t be carried over to another term.</p>
           </div>
           <ul className="space-y-3">
             {allCredits.map((cr) => {

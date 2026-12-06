@@ -60,8 +60,9 @@ export async function addStudent(_: FormState, fd: FormData): Promise<FormState>
   if (!fields.full_name) return { error: "Please enter the child's name." };
   if (!fields.date_of_birth) return { error: "Please enter the date of birth." };
   if (!fields.level) return { error: "Please choose the current playing level." };
-  if (fd.get("confirm_duplicate") !== "on" && (await isDuplicateChild(profile.id, fields.full_name, fields.date_of_birth))) {
-    return { error: `${fields.full_name} with this date of birth is already in your family. Tick "Add anyway" if this is a different child.` };
+  if (fields.photo_consent == null) return { error: "Please answer the photo and video consent question." };
+  if ((await isDuplicateChild(profile.id, fields.full_name, fields.date_of_birth))) {
+    return { error: `${fields.full_name} with this date of birth is already in your family.` };
   }
   const supabase = await createClient();
   const { error } = await supabase.from("students").insert({ ...fields, owner_id: profile.id });
@@ -75,7 +76,16 @@ export async function updateStudent(_: FormState, fd: FormData): Promise<FormSta
   const fields = studentFields(fd);
   if (!fields.full_name) return { error: "Please enter the student's name." };
   const supabase = await createClient();
-  const { error } = await supabase.from("students").update(fields).eq("id", str(fd, "id"));
+  const id = str(fd, "id");
+  const { data: current } = await supabase.from("students").select("photo_consent").eq("id", id).maybeSingle<{ photo_consent: boolean | null }>();
+  if (!current) return { error: "Child not found." };
+  // Consent is locked once answered (only the academy can change it).
+  const { photo_consent, ...rest } = fields;
+  if (current.photo_consent == null && photo_consent == null) return { error: "Please answer the photo and video consent question." };
+  const { error } = await supabase
+    .from("students")
+    .update(current.photo_consent == null ? { ...rest, photo_consent } : rest)
+    .eq("id", id);
   if (error) return { error: "Couldn't save the changes. Please try again." };
   refresh();
   return { success: "Saved." };

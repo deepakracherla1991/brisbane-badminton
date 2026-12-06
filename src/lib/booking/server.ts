@@ -9,7 +9,7 @@ import type { Booking } from "./types";
 export type BookingClass = Pick<AcademyClass, "id" | "name" | "level" | "day_of_week" | "start_time" | "end_time">;
 export const classLabel = (c: BookingClass) => `${c.name} (${classTime(c)})`;
 
-/** Family order used for sibling discounts: admin-set order first, then the order children were added. */
+/** Family order used for sibling discounts: the order children were added (older admin-set orders first). */
 export function sortFamily<T extends { sibling_order?: number | null; created_at: string; id: string }>(list: T[]) {
   return [...list].sort(
     (a, b) => (a.sibling_order ?? 1000) - (b.sibling_order ?? 1000) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),

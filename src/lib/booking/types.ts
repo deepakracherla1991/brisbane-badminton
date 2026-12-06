@@ -166,6 +166,7 @@ export const CHANGE_LABELS: Record<string, { label: string; tone: string }> = {
   "credit.makeup_booked": { label: "Make-up booked", tone: "text-emerald-300" },
   "credit.makeup_cancelled": { label: "Make-up cancelled", tone: "text-zinc-300" },
   "booking.upgraded": { label: "Upgraded", tone: "text-sky-300" },
+  "booking.auto_placed": { label: "Placed from waiting list", tone: "text-emerald-300" },
 };
 
 export type ChangeEntry = {
