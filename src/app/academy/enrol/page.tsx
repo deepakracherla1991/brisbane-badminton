@@ -47,7 +47,7 @@ export default async function EnrolPage() {
                 ))}
               </ul>
             </div>
-            <div className="card p-6">
+            <div id="timetable" className="card scroll-mt-24 p-6">
               <h2 className="text-xl font-bold">Weekly schedule</h2>
               <dl className="mt-3 space-y-1.5 text-sm">
                 {Object.entries(byDay).map(([day, times]) => (
@@ -103,7 +103,7 @@ export default async function EnrolPage() {
                   ))}
               </ul>
             </div>
-            <div className="card p-6">
+            <div id="camps" className="card scroll-mt-24 p-6">
               <h2 className="text-xl font-bold">School holiday camps 2027–28</h2>
               <p className="mt-1 text-sm text-zinc-400">
                 {campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week. ` : ""}Book camps in the member portal under Trials &amp; camps.
