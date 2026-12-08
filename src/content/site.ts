@@ -14,6 +14,8 @@ export type Program = {
   points: string[];
   /** Optional photo. Path in /public (e.g. "/images/academy.jpg") or an allowed remote URL. */
   image?: string;
+  /** Where "Explore program" goes: the existing timetable, booking or enquiry page. */
+  href: string;
 };
 
 export const coachesIntro =
@@ -136,57 +138,101 @@ export const site = {
       "Individual player assessments",
       "Flexible training schedules",
     ],
-    // TODO: confirm program details, ages, times and prices.
+    // Six programs, copy from the academy redesign brief (Dec 2026). Each card links
+    // to an existing page: the timetable, the trials & camps flow, or the contact page.
     programs: [
       {
         slug: "little-smashers",
         image: "/images/academy/little-smashers.jpg",
         name: "Little Smashers",
         audience: "Young beginners",
-        summary: "A fun first step into badminton for young kids, building coordination, footwork and a love of the game.",
+        summary: "Fun, confidence-building badminton sessions for young children.",
         points: ["Games-based learning", "Beginner friendly", "Builds coordination"],
+        href: "/contact",
       },
       {
         slug: "junior-squad",
         image: "/images/academy/weekly-group-training.jpg",
-        name: "Weekly Group Training",
-        audience: "Juniors",
-        summary: "Term-based group sessions that build technique, fitness and match play along a clear development pathway.",
+        name: "Junior Academy Training",
+        audience: "Junior development",
+        summary: "Structured 10-week programs with four development levels.",
         points: ["Term programs", "Skill-level groups", "Regular assessments"],
+        href: "/academy/enrol",
       },
       {
         slug: "adult-terms",
         image: "/images/academy/adults-terms.jpg",
-        name: "Adult Term Classes",
+        name: "Adult Badminton Coaching",
         audience: "Adults",
-        summary: "Never played, or getting back into it? Learn proper grips, strokes and footwork with coaches in a relaxed setting.",
+        summary: "Improve your technique, movement and match confidence.",
         points: ["Beginner to intermediate", "Term-based", "Social and supportive"],
+        href: "/academy/enrol",
       },
       {
         slug: "personal-training",
         image: "/images/academy/personal-training-2.jpg",
         name: "Personal Training",
-        audience: "All levels",
-        summary: "One-on-one or small-group coaching tailored to your game, from technique fixes to tournament preparation.",
+        audience: "All skill levels",
+        summary: "Individual coaching tailored to your development goals.",
         points: ["Tailored to your game", "One-on-one or small group", "Flexible times"],
+        href: "/contact",
       },
       {
         slug: "sparring",
         image: "/images/academy/sparring.jpg",
-        name: "Sparring Sessions",
+        name: "Sparring & Match Training",
         audience: "Competitive players",
-        summary: "High-intensity match practice against players at your level, with coach-led drills and feedback.",
+        summary: "Competitive match practice and tactical development.",
         points: ["Match play focus", "Coach supervised", "Tournament prep"],
+        href: "/contact",
       },
       {
         slug: "holiday-camps",
         image: "/images/academy/kids-group-training.jpg",
-        name: "School Holiday Camps",
-        audience: "Juniors",
-        summary: "Full or half-day camps during the school holidays. Coaching, games and plenty of court time.",
+        name: "School Holiday Training",
+        audience: "School holidays",
+        summary: "More court time, more learning and more opportunities to improve.",
         points: ["School holidays", "All abilities", "Coaching and games"],
+        href: "/academy/enrol#camps",
       },
     ] as Program[],
+
+    // "Why choose our academy?" cards (claims confirmed by the academy, Dec 2026).
+    benefits: [
+      { icon: "award", title: "Accredited Coaches", body: "Learn from experienced and qualified badminton coaches." },
+      { icon: "building", title: "Dedicated Badminton Facility", body: "Train at our dedicated nine-court badminton centre." },
+      { icon: "curriculum", title: "Structured Curriculum", body: "Progress through planned 10-week junior training programs." },
+      { icon: "progress", title: "Player Progress Tracking", body: "Regular skill assessments and end-of-term feedback." },
+      { icon: "group", title: "Small Training Groups", body: "Train alongside players of similar ability." },
+      { icon: "trophy", title: "Competitive Development", body: "Develop the skills and confidence to compete." },
+    ],
+
+    // Junior development pathway. Advanced+ is coach-invited (the Advanced Squad).
+    levels: [
+      { name: "Beginner", tagline: "Build the foundation", body: "Grip, coordination, basic strokes and footwork." },
+      { name: "Intermediate", tagline: "Develop your game", body: "Stroke consistency, court movement and rally control." },
+      { name: "Advanced", tagline: "Play with confidence", body: "Advanced techniques, speed, tactics and match play." },
+      { name: "Advanced+", tagline: "Train to compete", body: "Competitive singles and doubles, tournament preparation and performance development." },
+    ],
+
+    steps: [
+      { title: "Find your level", body: "Book a player assessment, or ask our coaches which level suits you." },
+      { title: "Choose your training session", body: "Select a suitable day and time from our academy timetable." },
+      { title: "Start your 10-week training program", body: "Follow a structured curriculum with experienced coaches." },
+      { title: "Receive your progress report", body: "Understand achievements, areas for improvement and recommended next steps." },
+      { title: "Progress to the next level", body: "Move through our development pathway based on coach assessments." },
+    ],
+
+    // Academy FAQs (PlayOn and progress reports confirmed by the academy, Dec 2026).
+    faqs: [
+      { q: "Does my child need previous badminton experience?", a: "No. Our Beginner program introduces new players to badminton." },
+      { q: "How do I know which level to enrol in?", a: "Book a trial session or ask our coaching team for an assessment, and we'll recommend the right level." },
+      { q: "How long is an academy term?", a: "Our regular junior academy program runs for 10 weeks, with two-hour training sessions." },
+      { q: "Will I receive feedback on my child's progress?", a: "Yes. Every player receives an end-of-term assessment with development recommendations." },
+      { q: "Can my child train more than once a week?", a: "Additional sessions can be arranged based on player level and class availability." },
+      { q: "Do you accept PlayOn vouchers?", a: "Yes, PlayOn vouchers are accepted for academy training." },
+    ],
+
   },
 
   socials: {

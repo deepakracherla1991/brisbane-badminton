@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Serve modern formats (AVIF, then WebP) where the browser supports them.
+    formats: ["image/avif", "image/webp"],
     // Add the host of any remote images you reference in src/content/site.ts
     remotePatterns: [{ protocol: "https", hostname: "storage.googleapis.com" }],
   },
