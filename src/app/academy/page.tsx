@@ -281,7 +281,7 @@ export default function AcademyPage() {
                 </Link>
               </div>
               <p className="mt-6 text-sm text-white/85">
-                PlayOn vouchers accepted (subject to eligibility) ·{" "}
+                PlayOn vouchers accepted ·{" "}
                 <Link href={site.links.academyClasses} className="underline underline-offset-4 hover:text-white">
                   Classes &amp; timetable
                 </Link>

@@ -197,7 +197,7 @@ export const site = {
       },
     ] as Program[],
 
-    // "Why choose our academy?" cards. Confirm coach accreditation before publishing.
+    // "Why choose our academy?" cards (claims confirmed by the academy, Dec 2026).
     benefits: [
       { icon: "award", title: "Accredited Coaches", body: "Learn from experienced and qualified badminton coaches." },
       { icon: "building", title: "Dedicated Badminton Facility", body: "Train at our dedicated nine-court badminton centre." },
@@ -223,14 +223,14 @@ export const site = {
       { title: "Progress to the next level", body: "Move through our development pathway based on coach assessments." },
     ],
 
-    // TODO: confirm PlayOn eligibility and the progress-report promise before publishing.
+    // Academy FAQs (PlayOn and progress reports confirmed by the academy, Dec 2026).
     faqs: [
       { q: "Does my child need previous badminton experience?", a: "No. Our Beginner program introduces new players to badminton." },
       { q: "How do I know which level to enrol in?", a: "Book a trial session or ask our coaching team for an assessment, and we'll recommend the right level." },
       { q: "How long is an academy term?", a: "Our regular junior academy program runs for 10 weeks, with two-hour training sessions." },
-      { q: "Will I receive feedback on my child's progress?", a: "Our academy provides end-of-term assessments and development recommendations." },
+      { q: "Will I receive feedback on my child's progress?", a: "Yes. Every player receives an end-of-term assessment with development recommendations." },
       { q: "Can my child train more than once a week?", a: "Additional sessions can be arranged based on player level and class availability." },
-      { q: "Do you accept PlayOn vouchers?", a: "Yes, eligible PlayOn vouchers are accepted." },
+      { q: "Do you accept PlayOn vouchers?", a: "Yes, PlayOn vouchers are accepted for academy training." },
     ],
 
   },
