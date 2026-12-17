@@ -24,6 +24,7 @@ function BookingCard({ booking: b }: { booking: FamilyBooking }) {
   const places = b.enrolments.filter((e) => e.status !== "withdrawn" || !ACTIVE_BOOKING.includes(b.status));
   const canManage = ["reserved", "confirmed"].includes(b.status);
   const owing = canManage && b.payment_status === "pending" && b.total_cents > b.paid_cents;
+  const unfinishedCard = b.status === "pending_payment" && ["pending", "failed"].includes(b.payment_status);
   return (
     <li className="card p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -50,10 +51,11 @@ function BookingCard({ booking: b }: { booking: FamilyBooking }) {
             <span className="font-mono text-zinc-300">{b.reference}</span>
           </p>
           {owing && <p className="mt-1 text-sm font-medium text-amber-300">{formatPrice(b.total_cents - b.paid_cents)} still to pay for your upgrade</p>}
+          {unfinishedCard && <p className="mt-1 text-sm font-medium text-amber-300">Card payment not finished. Open the booking to pay or cancel.</p>}
         </div>
-        {canManage && (
-          <Link href={`/portal/bookings/${b.id}`} className="inline-flex shrink-0 items-center justify-center rounded-full border border-white/25 px-4 py-2 font-display text-xs font-semibold uppercase tracking-wider text-white hover:border-white hover:bg-white/5">
-            Manage · upgrade · make-ups
+        {(canManage || unfinishedCard) && (
+          <Link href={`/portal/bookings/${b.id}`} className={unfinishedCard ? "inline-flex shrink-0 items-center justify-center rounded-full bg-brand px-4 py-2 font-display text-xs font-semibold uppercase tracking-wider text-white hover:bg-brand-600" : "inline-flex shrink-0 items-center justify-center rounded-full border border-white/25 px-4 py-2 font-display text-xs font-semibold uppercase tracking-wider text-white hover:border-white hover:bg-white/5"}>
+            {unfinishedCard ? "Finish payment" : "Manage · upgrade · make-ups"}
           </Link>
         )}
       </div>

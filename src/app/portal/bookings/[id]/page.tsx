@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { CalendarDays, CalendarX2, ChevronLeft, CreditCard, RefreshCcw, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireParent } from "@/lib/portal/auth";
@@ -9,7 +9,9 @@ import { isSquareConfigured } from "@/lib/square";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
 import { ActionForm, SubmitButton } from "@/components/portal/forms";
 import { UpgradePanel, type UpgradeClass, type UpgradeOption } from "@/components/booking/UpgradePanel";
-import { bookMakeup, cancelMakeup, cancelSession, payBalance } from "../actions";
+import { bookMakeup, cancelMakeup, cancelSession, cancelUnpaidBooking, payBalance, resumeCardPayment } from "../actions";
+import { confirmBookingPayment } from "@/lib/booking/server";
+import { getOrigin } from "@/lib/portal/origin";
 import {
   BOOKING_PAYMENT_LABELS,
   BOOKING_STATUS_LABELS,
@@ -50,6 +52,19 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
     .eq("parent_id", profile.id)
     .maybeSingle<Detail>();
   if (!b) notFound();
+
+  // An unfinished card payment: ask Square whether it actually went through (e.g. the page closed after paying).
+  if (b.status === "pending_payment" && ["pending", "failed"].includes(b.payment_status) && b.square_order_id && isSquareConfigured && isAdminClientConfigured) {
+    const check = await confirmBookingPayment({ reference: b.reference }, await getOrigin());
+    if (check.state === "paid") redirect(`/portal/bookings/${b.id}`);
+  }
+  const unfinishedCard = b.status === "pending_payment" && ["pending", "failed"].includes(b.payment_status);
+
+  // Joined after the term started: missed sessions become make-up credits (up to the plan's limit). Safe to repeat.
+  if (["reserved", "confirmed"].includes(b.status) && b.created_at.slice(0, 10) >= b.terms.starts_on) {
+    const { error: lateErr } = await supabase.rpc("grant_late_join_credits", { p_booking_id: b.id });
+    if (lateErr) console.error(`[credits] Late-join credits for ${b.reference} (run migration 0014?): ${lateErr.message}`);
+  }
 
   const term = b.terms;
   const [{ data: plan }, { data: plans }, { data: classes }, { data: places }, { data: adjustments }, { data: credits }, { data: invite }] = await Promise.all([
@@ -182,7 +197,35 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
         </div>
       )}
 
-      {!active && (
+      {unfinishedCard && (
+        <section className="card space-y-4 border-amber-500/40 p-5 sm:p-6">
+          <div>
+            <h2 className="flex items-center gap-2 text-2xl font-bold">
+              <CreditCard className="h-5 w-5 text-amber-300" aria-hidden="true" /> Finish your payment
+            </h2>
+            <p className="mt-1 text-sm text-zinc-400">
+              The card payment for this booking wasn&apos;t completed, so nothing has been charged. Pay {formatPrice(b.total_cents - b.paid_cents)} now to keep
+              these places, or cancel and book again (for example, to pay by bank transfer). Places are only held for 30 minutes while you pay.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {cardEnabled && (
+              <ActionForm action={resumeCardPayment}>
+                <input type="hidden" name="id" value={b.id} />
+                <SubmitButton pendingText="Opening…">Pay {formatPrice(b.total_cents - b.paid_cents)} by card</SubmitButton>
+              </ActionForm>
+            )}
+            <ActionForm action={cancelUnpaidBooking} confirm="Cancel this unpaid booking? Its places will be released and you can book again.">
+              <input type="hidden" name="id" value={b.id} />
+              <SubmitButton variant="ghost" pendingText="Cancelling…">
+                Cancel and book again
+              </SubmitButton>
+            </ActionForm>
+          </div>
+        </section>
+      )}
+
+      {!active && !unfinishedCard && (
         <p className="card p-5 text-sm text-zinc-400">
           {b.status === "waitlisted"
             ? "This booking is on the waiting list. We'll email you if a place opens."
@@ -202,7 +245,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
             <p className="mt-1 text-sm text-zinc-400">
               {limit === 0
                 ? `Your ${b.lessons} classes are below. The ${b.plan_name} doesn't include make-up lessons, so missed classes can't be swapped or credited.`
-                : `Cancel a class at least ${notice} hours before it starts and you'll get a class credit for a make-up in another class this term. ${used} of ${limit} cancellations used this term.`}
+                : `Cancel a class at least ${notice} hours before it starts and you'll get a class credit for a make-up in another class this term. ${used} of ${limit} class credits used this term.`}
             </p>
           </div>
           {limit === 0 && (
@@ -236,7 +279,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
                     ) : tooLate ? (
                       <span className="text-xs text-zinc-500">Less than {notice} hours away</span>
                     ) : used >= limit ? (
-                      <span className="text-xs text-zinc-500">No cancellations left</span>
+                      <span className="text-xs text-zinc-500">No credits left</span>
                     ) : (
                       <ActionForm action={cancelSession} confirm={`Cancel ${b.students.full_name}'s class on ${shortDate(date)}? You'll get a class credit for a make-up. This uses ${used + 1} of ${limit} cancellations for the term.`}>
                         <input type="hidden" name="booking_id" value={b.id} />
@@ -262,7 +305,9 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
             <h2 className="flex items-center gap-2 text-2xl font-bold">
               <Ticket className="h-5 w-5 text-brand-300" aria-hidden="true" /> Class credits & make-ups
             </h2>
-            <p className="mt-1 text-sm text-zinc-400">Use each credit for one make-up session in any suitable class with a free place, by {shortDate(term.ends_on)}. Credits can&apos;t be carried over to another term.</p>
+            <p className="mt-1 text-sm text-zinc-400">Use each credit for one make-up session in any suitable class with a free place, by {shortDate(term.ends_on)}. Credits can&apos;t be carried over to another term.
+              {allCredits.some((cr) => cr.kind === "late_join") && " You joined after the term started, so classes you missed before joining are credited here."}
+            </p>
           </div>
           <ul className="space-y-3">
             {allCredits.map((cr) => {
@@ -271,8 +316,9 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
               return (
                 <li key={cr.id} className="rounded-xl border border-line p-4 text-sm">
                   <p className="text-zinc-400">
-                    Credit from <span className="text-white">{shortDate(cr.missed_on)}</span>
+                    {cr.kind === "late_join" ? "Credit for" : "Credit from"} <span className="text-white">{shortDate(cr.missed_on)}</span>
                     {missedClass ? ` · ${missedClass.name}` : ""}
+                    {cr.kind === "late_join" && " (before you joined)"}
                   </p>
                   {cr.makeup_on && makeupClass ? (
                     <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

@@ -31,9 +31,11 @@ export async function createCheckout(opts: {
   buyerEmail: string;
   redirectUrl: string;
   note: string;
+  /** Makes a new link instead of Square returning the earlier one (e.g. when a parent retries). */
+  attempt?: string;
 }) {
   const res = await square().checkout.paymentLinks.create({
-    idempotencyKey: `${opts.reference}-${opts.amountCents}`,
+    idempotencyKey: `${opts.reference}-${opts.amountCents}${opts.attempt ? `-${opts.attempt}` : ""}`,
     quickPay: {
       name: opts.name.slice(0, 255),
       priceMoney: { amount: BigInt(opts.amountCents), currency: "AUD" },

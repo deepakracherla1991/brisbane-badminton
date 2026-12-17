@@ -138,6 +138,8 @@ export type ClassCredit = {
   makeup_on: string | null;
   created_at: string;
   used_at: string | null;
+  /** "late_join": a session missed because the booking was made after the term started (migration 0014). */
+  kind?: "cancelled" | "late_join";
 };
 
 /** Dates (YYYY-MM-DD) between from and to, inclusive, that fall on a weekday (0 = Sunday). */
@@ -163,6 +165,7 @@ export const CANCEL_NOTICE_HOURS = 24;
 /** Parent changes shown on the admin dashboard and bookings page (audit log actions). */
 export const CHANGE_LABELS: Record<string, { label: string; tone: string }> = {
   "credit.class_cancelled": { label: "Can't make it (credit)", tone: "text-amber-300" },
+  "credit.late_join": { label: "Joined late (credit)", tone: "text-sky-300" },
   "credit.makeup_booked": { label: "Make-up booked", tone: "text-emerald-300" },
   "credit.makeup_cancelled": { label: "Make-up cancelled", tone: "text-zinc-300" },
   "booking.upgraded": { label: "Upgraded", tone: "text-sky-300" },
