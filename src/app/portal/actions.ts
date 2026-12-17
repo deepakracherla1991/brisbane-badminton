@@ -56,11 +56,13 @@ async function isDuplicateChild(ownerId: string, name: string, dob: string | nul
 
 export async function addStudent(_: FormState, fd: FormData): Promise<FormState> {
   const profile = await requireUser("/portal/students");
+  if (!profile.phone) return { error: "Please add your mobile number first." };
   const fields = studentFields(fd);
-  if (!fields.full_name) return { error: "Please enter the child's name." };
+  if (!fields.full_name) return { error: "Please enter the player's name." };
   if (!fields.date_of_birth) return { error: "Please enter the date of birth." };
   if (!fields.level) return { error: "Please choose the current playing level." };
   if (fields.photo_consent == null) return { error: "Please answer the photo and video consent question." };
+  if (!fields.medical) return { error: "Please fill in medical notes / allergies / injuries (write \"None\" if not applicable)." };
   if ((await isDuplicateChild(profile.id, fields.full_name, fields.date_of_birth))) {
     return { error: `${fields.full_name} with this date of birth is already in your family.` };
   }
@@ -75,6 +77,8 @@ export async function updateStudent(_: FormState, fd: FormData): Promise<FormSta
   await requireUser("/portal/students");
   const fields = studentFields(fd);
   if (!fields.full_name) return { error: "Please enter the student's name." };
+  if (!fields.date_of_birth) return { error: "Please enter the date of birth." };
+  if (!fields.medical) return { error: "Please fill in medical notes / allergies / injuries (write \"None\" if not applicable)." };
   const supabase = await createClient();
   const id = str(fd, "id");
   const { data: current } = await supabase.from("students").select("photo_consent").eq("id", id).maybeSingle<{ photo_consent: boolean | null }>();
@@ -124,4 +128,16 @@ export async function withdraw(_: FormState, fd: FormData): Promise<FormState> {
   if (promoted.length) await sendPromotedEmails(promoted, await getOrigin());
   refresh();
   return { success: "Withdrawn." };
+}
+
+/** Saves the parent's mobile number (required before they can use the portal). */
+export async function savePhone(_: FormState, fd: FormData): Promise<FormState> {
+  const profile = await requireUser("/portal");
+  const phone = str(fd, "phone").slice(0, 30);
+  if (!/^\+?[\d\s()-]+$/.test(phone) || (phone.match(/\d/g)?.length ?? 0) < 8) return { error: "Please enter a valid mobile number." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ phone }).eq("id", profile.id);
+  if (error) return { error: "Couldn't save your mobile number. Please try again." };
+  refresh();
+  return { success: "Thanks! Your mobile number is saved." };
 }

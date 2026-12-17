@@ -57,7 +57,7 @@ export function Header() {
             href={site.links.portal}
             className="hidden rounded-full border border-white/20 px-4 py-2 font-display text-sm uppercase tracking-wider text-zinc-200 transition-colors hover:border-white hover:text-white xl:inline-block"
           >
-            Member portal
+            Academy login
           </Link>
           <Link
             href={site.links.bookCourt}
@@ -116,7 +116,7 @@ export function Header() {
             href={site.links.portal}
             className="mt-8 block rounded-full border border-white/25 py-3 text-center font-display text-lg uppercase tracking-wider text-white"
           >
-            Member portal
+            Academy login
           </Link>
           <Link
             href={site.links.bookCourt}

@@ -8,7 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 import { createBooking, setChildLevel, type BookingResult } from "@/app/portal/book/actions";
 import { classesRule, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
 import { dayName, formatPrice, formatTime } from "@/lib/portal/format";
-import { bankDetails, importantNotes, paymentMethods, playerOptions, uploadLimits } from "@/content/enrolment";
+import { BankDetails } from "@/components/booking/BankDetails";
+import { importantNotes, paymentMethods, playerOptions, uploadLimits } from "@/content/enrolment";
 
 export type WizardChild = {
   id: string;
@@ -243,10 +244,10 @@ export function BookingWizard({
     return (
       <div className="card p-8 text-center">
         <Users className="mx-auto h-8 w-8 text-zinc-500" aria-hidden="true" />
-        <h2 className="mt-3 text-2xl font-bold">Add your child first</h2>
-        <p className="mt-2 text-zinc-400">Save each child once, with their level and any medical notes. You can then book them every term in a few taps.</p>
+        <h2 className="mt-3 text-2xl font-bold">Add a player first</h2>
+        <p className="mt-2 text-zinc-400">Save each player (you or your children) once, with their level and medical notes. You can then book them every term in a few taps.</p>
         <Link href="/portal/students" className="mt-5 inline-block rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
-          Add a child
+          Add a player
         </Link>
       </div>
     );
@@ -502,19 +503,7 @@ export function BookingWizard({
                 </label>
 
                 {(method === "bank" || method === "playon-bank") && (
-                  <dl className="divide-y divide-line rounded-xl border border-line bg-ink text-sm">
-                    {[
-                      ["Account name", bankDetails.accountName],
-                      ["BSB", bankDetails.bsb],
-                      ["Account number", bankDetails.accountNumber],
-                      ["Reference", reference],
-                    ].map(([k, val]) => (
-                      <div key={k} className="flex justify-between gap-3 px-4 py-2.5">
-                        <dt className="text-zinc-400">{k}</dt>
-                        <dd className="text-right font-medium text-white">{val}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <BankDetails reference={reference} />
                 )}
 
                 {needsVoucher && (
@@ -568,7 +557,7 @@ export function BookingWizard({
               </ul>
               <label className="mt-4 flex items-start gap-3 text-sm text-zinc-200">
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#d92027]" />
-                I have read and agree to the important notes above.
+                I have read and agree to the important notes above. <span className="text-brand-300">*</span>
               </label>
             </div>
           </div>

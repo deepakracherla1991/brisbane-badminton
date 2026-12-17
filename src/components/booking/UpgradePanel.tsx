@@ -6,7 +6,8 @@ import { ArrowUpCircle, Check, CheckCircle2, FileText, Loader2, Lock, Upload, X 
 import { createClient } from "@/lib/supabase/client";
 import { upgradeBooking, type UpgradeResult } from "@/app/portal/bookings/actions";
 import { dayName, formatPrice, formatTime } from "@/lib/portal/format";
-import { bankDetails, importantNotes, paymentMethods, uploadLimits } from "@/content/enrolment";
+import { BankDetails } from "@/components/booking/BankDetails";
+import { importantNotes, paymentMethods, uploadLimits } from "@/content/enrolment";
 
 export type UpgradeOption = {
   planId: string;
@@ -222,20 +223,7 @@ export function UpgradePanel({
               </label>
 
               {(method === "bank" || method === "playon-bank") && (
-                <dl className="divide-y divide-line rounded-xl border border-line bg-ink text-sm">
-                  {[
-                    ["Account name", bankDetails.accountName],
-                    ["BSB", bankDetails.bsb],
-                    ["Account number", bankDetails.accountNumber],
-                    ["Amount", formatPrice(due)],
-                    ["Reference", reference],
-                  ].map(([k, val]) => (
-                    <div key={k} className="flex justify-between gap-3 px-4 py-2.5">
-                      <dt className="text-zinc-400">{k}</dt>
-                      <dd className="text-right font-medium text-white">{val}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <BankDetails reference={reference} amount={formatPrice(due)} />
               )}
 
               {needsVoucher && (
@@ -288,7 +276,7 @@ export function UpgradePanel({
             </ul>
             <label className="mt-3 flex items-start gap-3 text-sm text-zinc-200">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#d92027]" />
-              I have read and agree to the important notes above.
+              I have read and agree to the important notes above. <span className="text-brand-300">*</span>
             </label>
           </div>
 

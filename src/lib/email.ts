@@ -27,14 +27,26 @@ function layout(title: string, paragraphs: string[], cta?: { label: string; url:
 }
 
 /** Sends an email via Resend. Without RESEND_API_KEY it logs the email instead, so local development works. */
-async function send(to: string, subject: string, html: string) {
-  if (!to) return;
+/** Whether an email went out, and if not, why (shown to staff). */
+export type EmailResult = { sent: true } | { sent: false; reason: string };
+
+async function send(to: string, subject: string, html: string): Promise<EmailResult> {
+  if (!to) return { sent: false, reason: "no email address" };
   if (!resend) {
     console.info(`[email] RESEND_API_KEY not set; would send "${subject}" to ${to}`);
-    return;
+    return { sent: false, reason: "email isn't set up (RESEND_API_KEY is missing)" };
   }
-  const { error } = await resend.emails.send({ from, to, replyTo, subject, html });
-  if (error) console.error(`[email] Failed to send "${subject}" to ${to}: ${error.message}`);
+  try {
+    const { error } = await resend.emails.send({ from, to, replyTo, subject, html });
+    if (error) {
+      console.error(`[email] Failed to send "${subject}" to ${to}: ${error.message}`);
+      return { sent: false, reason: error.message };
+    }
+    return { sent: true };
+  } catch (e) {
+    console.error(`[email] Failed to send "${subject}" to ${to}:`, e);
+    return { sent: false, reason: "the email service didn't respond" };
+  }
 }
 
 export async function sendPromotedEmails(promotions: { email: string; student_name: string; class_name: string }[], origin: string) {
@@ -159,7 +171,7 @@ const ACADEMY_INBOX = process.env.ACADEMY_NOTIFY_EMAIL ?? site.contact.email;
 
 /** Booking pending / received / paid / waiting list: email the parent (and the academy for new bookings). */
 export async function sendBookingEmail(b: {
-  kind: "received" | "paid" | "waitlisted" | "approved" | "rejected" | "upgraded" | "placed";
+  kind: "received" | "paid" | "waitlisted" | "approved" | "part_paid" | "rejected" | "upgraded" | "placed";
   to: string;
   parentName: string;
   childName: string;
@@ -171,7 +183,7 @@ export async function sendBookingEmail(b: {
   paymentMethod: string;
   note?: string;
   origin: string;
-}) {
+}): Promise<EmailResult> {
   const s = (v: string) => `<strong>${escape(v)}</strong>`;
   const money = `$${(b.totalCents / 100).toLocaleString("en-AU", { minimumFractionDigits: b.totalCents % 100 ? 2 : 0 })}`;
   const details = `Reference: ${s(b.reference)}<br>Term: ${escape(b.termName)}<br>Plan: ${escape(b.planName)}<br>Classes: ${b.classes.map(escape).join("; ")}<br>Amount: ${escape(money)}`;
@@ -181,14 +193,16 @@ export async function sendBookingEmail(b: {
     paid: { subject: `Booking confirmed: ${b.childName} – ${b.reference}`, title: "Payment received, you're booked in!", lead: `Thanks! We've received your card payment and ${s(b.childName)} is booked in.` },
     waitlisted: { subject: `Waiting list: ${b.childName} – ${b.reference}`, title: "You're on the waiting list", lead: `A class you chose is full, so ${s(b.childName)} is on the waiting list. No payment is taken until a place is offered and accepted.` },
     approved: { subject: `Payment approved: ${b.childName} – ${b.reference}`, title: "Payment approved, you're booked in!", lead: `We've checked your payment and ${s(b.childName)}'s booking is confirmed.` },
+    part_paid: { subject: `Payment received: ${b.childName} – ${b.reference}`, title: "Payment received", lead: `Thanks! We've recorded a payment for ${s(b.childName)}'s booking.${b.note ? ` ${escape(b.note)}` : ""}` },
     placed: { subject: `A place opened up: ${b.childName} – ${b.reference}`, title: "Good news, a place opened up!", lead: `${s(b.childName)} has moved off the waiting list and into their classes.${b.note ? ` ${escape(b.note)}` : ""}` },
     upgraded: { subject: `Booking upgraded: ${b.childName} – ${b.reference}`, title: "Booking upgraded", lead: `${s(b.childName)}'s booking is now the ${s(b.planName)}.${b.note ? ` ${escape(b.note)}` : ""}` },
     rejected: { subject: `Payment needs attention: ${b.reference}`, title: "We couldn't verify your payment", lead: `We couldn't match the payment for ${s(b.childName)}'s booking.${b.note ? ` Note from the academy: ${escape(b.note)}` : ""} Please reply to this email or call us.` },
   }[b.kind];
-  await send(b.to, copy.subject, layout(copy.title, [`Hi ${escape(b.parentName.split(" ")[0] || "there")},`, copy.lead, details], { label: "View my bookings", url: `${b.origin}/portal` }));
+  const result = await send(b.to, copy.subject, layout(copy.title, [`Hi ${escape(b.parentName.split(" ")[0] || "there")},`, copy.lead, details], { label: "View my bookings", url: `${b.origin}/portal` }));
   if (b.kind === "received" || b.kind === "paid" || b.kind === "waitlisted") {
     await send(ACADEMY_INBOX, `New booking ${b.reference}: ${b.childName} (${b.planName})`, layout(`New booking: ${b.childName}`, [`Parent: ${escape(b.parentName)} (${escape(b.to)})`, `Status: ${escape(copy.title)} · ${escape(method)}`, details], { label: "Open in admin", url: `${b.origin}/portal/admin/bookings` }));
   }
+  return result;
 }
 
 /** A parent changed a booking (class cancelled for a credit, make-up booked or changed): confirmation to the parent. Staff see these on the admin Today dashboard. */

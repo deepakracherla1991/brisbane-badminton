@@ -4,6 +4,10 @@ import Link from "next/link";
 import { ArrowRight, Award, Building2, ChevronDown, ClipboardList, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react";
 import { ButtonLink, SectionHeading, TodoNote } from "@/components/ui";
 import { coaches, coachesIntro, site } from "@/content/site";
+import { getPublicPrograms } from "@/lib/programs";
+
+// Programs are edited by admins in the portal; refresh at least every 10 minutes.
+export const revalidate = 600;
 
 const TITLE = "Badminton Coaching Brisbane | Junior & Adult Academy";
 const DESCRIPTION =
@@ -37,8 +41,9 @@ const FACILITY_PHOTOS = [
   { src: "/images/gallery/building.jpg", alt: "Brisbane Badminton entrance on Quilton Place, Crestmead" },
 ];
 
-export default function AcademyPage() {
-  const { programs, benefits, levels, steps, faqs } = site.academy;
+export default async function AcademyPage() {
+  const { benefits, levels, steps, faqs } = site.academy;
+  const programs = await getPublicPrograms();
   const allFaqs = [
     ...faqs,
     {
