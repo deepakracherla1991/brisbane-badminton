@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, ChevronLeft, Clock, FileText, Loader2, Lock, Upload, UserRound, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { createBooking, setChildLevel, type BookingResult } from "@/app/portal/book/actions";
-import { classesRule, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { classesRule, perClassBreakdown, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
 import { dayName, formatPrice, formatTime } from "@/lib/portal/format";
 import { BankDetails } from "@/components/booking/BankDetails";
 import { importantNotes, paymentMethods, playerOptions, uploadLimits } from "@/content/enrolment";
@@ -336,6 +336,7 @@ export function BookingWizard({
                       {q.total < q.base && <span className="ml-2 text-sm font-normal text-zinc-500 line-through">{formatPrice(q.base)}</span>}
                       <span className="text-sm font-normal text-zinc-400"> /term</span>
                     </span>
+                    {perClassBreakdown(p) && <span className="mt-0.5 block text-sm text-zinc-400">{perClassBreakdown(p)}</span>}
                     <span className="mt-2 block text-sm text-zinc-300">{p.description}</span>
                     <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-400">
                       <span className="text-white">{classesRule(p)}</span>
@@ -508,14 +509,14 @@ export function BookingWizard({
 
                 {needsVoucher && (
                   <label className="block">
-                    <span className="text-sm font-medium text-zinc-200">PlayOn voucher number</span>
+                    <span className="text-sm font-medium text-zinc-200">PlayOn voucher number <span className="text-brand-300">*</span></span>
                     <input value={voucher} onChange={(e) => setVoucher(e.target.value)} maxLength={60} className="mt-1.5 w-full rounded-lg border border-line bg-ink px-3.5 py-2.5 text-white focus:border-brand-300 focus:outline-none" />
                   </label>
                 )}
 
                 {method && !isCard && (
                   <div>
-                    <p className="text-sm font-medium text-zinc-200">Upload payment receipt / PlayOn voucher</p>
+                    <p className="text-sm font-medium text-zinc-200">Upload payment receipt / PlayOn voucher <span className="text-brand-300">*</span></p>
                     <p className="mt-0.5 text-xs text-zinc-500">Photos or PDF, up to {uploadLimits.maxFiles} files, 10 MB each. Stored privately.</p>
                     <label className="mt-2 flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line p-6 text-center hover:border-white/40">
                       <Upload className="h-6 w-6 text-brand-300" aria-hidden="true" />
@@ -594,7 +595,7 @@ export function BookingWizard({
               className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600 disabled:opacity-50"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              {waitlist ? "Join waiting list" : isCard ? "Continue to secure payment" : "Submit booking"}
+              {waitlist ? "Join waiting list" : isCard ? "Continue to secure payment" : "Submit enrolment"}
             </button>
           )}
         </div>
@@ -632,7 +633,10 @@ export function BookingWizard({
         {price && (
           <div className="mt-4 space-y-1 border-t border-line pt-4 text-sm">
             <p className="flex justify-between text-zinc-300">
-              <span>{plan?.name}</span>
+              <span>
+                {plan?.name}
+                {plan && perClassBreakdown(plan) && <span className="text-zinc-500"> ({perClassBreakdown(plan)})</span>}
+              </span>
               <span>{formatPrice(price.base)}</span>
             </p>
             {price.earlyBird > 0 && (

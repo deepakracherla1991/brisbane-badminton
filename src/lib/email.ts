@@ -3,6 +3,10 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
 import { site } from "@/content/site";
 import { paymentMethods } from "@/content/enrolment";
+import { EMAIL_LOGO_PNG_BASE64 } from "./email-logo";
+
+/** The logo travels inside each email (shown via cid:bb-logo), so it displays without loading anything from the web. */
+const LOGO_CID = "bb-logo";
 
 const apiKey = process.env.RESEND_API_KEY;
 const from = process.env.EMAIL_FROM ?? `${site.name} <onboarding@resend.dev>`;
@@ -22,7 +26,7 @@ function layout(title: string, paragraphs: string[], cta?: { label: string; url:
     : "";
   return `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
 <div style="max-width:560px;margin:0 auto;padding:28px 16px">
-<div style="background:#0b0b0c;color:#fff;padding:18px 24px;border-radius:14px 14px 0 0;font-weight:700;letter-spacing:.08em">BRISBANE BADMINTON</div>
+<div style="background:#0b0b0c;color:#fff;padding:18px 24px;border-radius:14px 14px 0 0;font-weight:700;letter-spacing:.08em"><img src="cid:bb-logo" width="200" height="49" alt="BRISBANE BADMINTON" style="display:block;border:0;outline:none;height:49px;width:200px"></div>
 <div style="background:#fff;padding:26px 24px;border-radius:0 0 14px 14px">
 <h1 style="font-size:20px;margin:0 0 16px">${escape(title)}</h1>${body}${button}
 <p style="margin:24px 0 0;font-size:13px;color:#71717a">${escape(site.contact.addressFull)} · ${escape(site.contact.phones[0].display)} · ${escape(site.contact.email)}</p>
@@ -83,7 +87,15 @@ async function send(to: string, subject: string, html: string): Promise<EmailRes
   const transport = smtpTransport();
   if (transport) {
     try {
-      await transport.sendMail({ from: smtpFrom, to, replyTo, subject, html, text: toText(html) });
+      await transport.sendMail({
+        from: smtpFrom,
+        to,
+        replyTo,
+        subject,
+        html,
+        text: toText(html),
+        attachments: [{ filename: "brisbane-badminton.png", content: Buffer.from(EMAIL_LOGO_PNG_BASE64, "base64"), contentType: "image/png", cid: LOGO_CID }],
+      });
       return { sent: true };
     } catch (e) {
       console.error(`[email] SMTP failed to send "${subject}" to ${to}:`, e);
@@ -95,7 +107,14 @@ async function send(to: string, subject: string, html: string): Promise<EmailRes
     return { sent: false, reason: "email isn't set up (add the SMTP_ variables for Google Workspace, or RESEND_API_KEY)" };
   }
   try {
-    const { error } = await resend.emails.send({ from, to, replyTo, subject, html });
+    const { error } = await resend.emails.send({
+      from,
+      to,
+      replyTo,
+      subject,
+      html,
+      attachments: [{ filename: "brisbane-badminton.png", content: EMAIL_LOGO_PNG_BASE64, contentType: "image/png", contentId: LOGO_CID }],
+    });
     if (error) {
       console.error(`[email] Failed to send "${subject}" to ${to}: ${error.message}`);
       return { sent: false, reason: error.message };

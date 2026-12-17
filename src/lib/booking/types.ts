@@ -22,6 +22,9 @@ export type Plan = {
   name: string;
   description: string | null;
   price_cents: number;
+  /** Set when the plan is priced per class: price_cents = price_per_class_cents × lessons (migration 0015). */
+  price_per_class_cents?: number | null;
+  /** Number of classes in the term. */
   lessons: number;
   /** Classes a week the parent must choose. Null = flexible, 1 to max_classes_per_week. */
   classes_per_week: number | null;
@@ -138,6 +141,8 @@ export type ClassCredit = {
   makeup_on: string | null;
   created_at: string;
   used_at: string | null;
+  /** "late_join": a session missed because the booking was made after the term started (migration 0014). */
+  kind?: "cancelled" | "late_join";
 };
 
 /** Dates (YYYY-MM-DD) between from and to, inclusive, that fall on a weekday (0 = Sunday). */
@@ -163,6 +168,7 @@ export const CANCEL_NOTICE_HOURS = 24;
 /** Parent changes shown on the admin dashboard and bookings page (audit log actions). */
 export const CHANGE_LABELS: Record<string, { label: string; tone: string }> = {
   "credit.class_cancelled": { label: "Can't make it (credit)", tone: "text-amber-300" },
+  "credit.late_join": { label: "Joined late (credit)", tone: "text-sky-300" },
   "credit.makeup_booked": { label: "Make-up booked", tone: "text-emerald-300" },
   "credit.makeup_cancelled": { label: "Make-up cancelled", tone: "text-zinc-300" },
   "booking.upgraded": { label: "Upgraded", tone: "text-sky-300" },
@@ -182,4 +188,17 @@ export function addDays(date: string, days: number) {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/** "9 classes × $42.50" for plans priced per class; null for fixed-price plans. */
+export function perClassBreakdown(plan: Pick<Plan, "price_per_class_cents" | "lessons">) {
+  if (plan.price_per_class_cents == null) return null;
+  const c = plan.price_per_class_cents;
+  return `${plan.lessons} ${plan.lessons === 1 ? "class" : "classes"} × $${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+}
+
+/** Weeks in a term (each weekly class runs about this many times). */
+export function termWeeks(term: Pick<BookingTerm, "starts_on" | "ends_on">) {
+  const days = (Date.parse(`${term.ends_on}T00:00:00Z`) - Date.parse(`${term.starts_on}T00:00:00Z`)) / 86_400_000;
+  return Math.floor(days / 7) + 1;
 }

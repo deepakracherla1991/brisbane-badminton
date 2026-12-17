@@ -128,12 +128,16 @@ export async function duplicateTerm(_: FormState, fd: FormData): Promise<FormSta
 function planFields(fd: FormData) {
   const perWeek = str(fd, "classes_per_week");
   const maxWeek = str(fd, "max_classes_per_week");
+  const lessons = Number.parseInt(str(fd, "lessons"), 10);
+  // Per class: the term price is the price per class × classes in the term (the database recalculates it too).
+  const perClass = str(fd, "pricing") === "per_class" ? cents(str(fd, "price_per_class")) : null;
   return {
     program: str(fd, "program") === "advanced" ? "advanced" : "kids",
     name: str(fd, "name").slice(0, 80),
     description: str(fd, "description").slice(0, 300) || null,
-    price_cents: cents(str(fd, "price")),
-    lessons: Number.parseInt(str(fd, "lessons"), 10),
+    price_per_class_cents: perClass,
+    price_cents: perClass != null ? perClass * lessons : cents(str(fd, "price")),
+    lessons,
     classes_per_week: perWeek === "" || perWeek === "flex" ? null : Number.parseInt(perWeek, 10),
     max_classes_per_week: maxWeek === "" ? null : Number.parseInt(maxWeek, 10),
     makeup_limit: Number.parseInt(str(fd, "makeup_limit") || "0", 10),
@@ -145,10 +149,17 @@ function planFields(fd: FormData) {
   } satisfies Omit<Plan, "id" | "term_id">;
 }
 
+/** Plain-words error when the per-class pricing migration hasn't been run yet. */
+function planError(message?: string) {
+  if (!message) return undefined;
+  return /price_per_class_cents/.test(message) ? "Per-class pricing needs migration 0015. Run supabase/migrations/0015_plan_price_per_class.sql in Supabase, then save again." : message;
+}
+
 function validatePlan(p: ReturnType<typeof planFields>) {
   if (!p.name) return "Enter a plan name.";
+  if (!(p.lessons > 0 && p.lessons <= 200)) return "Classes in the term must be between 1 and 200.";
+  if (p.price_per_class_cents != null && Number.isNaN(p.price_per_class_cents)) return "Enter a valid price per class.";
   if (Number.isNaN(p.price_cents)) return "Enter a valid price.";
-  if (!(p.lessons > 0)) return "Lessons must be at least 1.";
   if (p.classes_per_week != null && !(p.classes_per_week >= 1 && p.classes_per_week <= 14)) return "Classes a week must be between 1 and 14.";
   if (p.classes_per_week == null && !(p.max_classes_per_week != null && p.max_classes_per_week >= 1 && p.max_classes_per_week <= 14)) return "Flexible plans need a maximum number of classes a week (1–14).";
   if (!(p.makeup_limit >= 0 && p.makeup_limit <= 10)) return "Make-ups must be between 0 and 10.";
@@ -165,14 +176,14 @@ export async function savePlan(_: FormState, fd: FormData): Promise<FormState> {
   if (!id) {
     const termId = str(fd, "term_id");
     const { data, error } = await supabase.from("plans").insert({ ...fields, term_id: termId }).select("id").single<{ id: string }>();
-    if (error || !data) return { error: error?.message ?? "Couldn't add the plan." };
+    if (error || !data) return { error: planError(error?.message) ?? "Couldn't add the plan." };
     await audit(admin.id, "plan.create", "plan", data.id, null, fields);
     refresh();
     return { success: `${fields.name} added.` };
   }
   const { data: before } = await supabase.from("plans").select("*").eq("id", id).single();
   const { error } = await supabase.from("plans").update(fields).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: planError(error.message) };
   await audit(admin.id, "plan.update", "plan", id, before, fields);
   refresh();
   return { success: "Saved. Existing bookings keep the price they were booked at." };

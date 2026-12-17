@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
 import { createCheckout, describeSquareError, isSquareConfigured } from "@/lib/square";
 import { sendBookingChangeEmail, sendBookingEmail } from "@/lib/email";
-import { classLabel, type BookingClass } from "@/lib/booking/server";
+import { classLabel, confirmBookingPayment, type BookingClass } from "@/lib/booking/server";
 import { formatPrice, formatTime } from "@/lib/portal/format";
 import { shortDate, type Booking } from "@/lib/booking/types";
 import type { FormState } from "@/lib/portal/types";
@@ -190,4 +190,72 @@ export async function cancelMakeup(_: FormState, fd: FormData): Promise<FormStat
   if (before?.makeup_class_id && before.makeup_on) await notifyChange("makeup_cancelled", before.booking_id, await sessionLabel(before.makeup_class_id, before.makeup_on));
   revalidatePath("/portal", "layout");
   return { success: "Make-up cancelled. Your credit is available again." };
+}
+
+// ---------------------------------------------------------------------------
+// Card bookings whose checkout wasn't finished ("Awaiting payment")
+// ---------------------------------------------------------------------------
+
+/** Loads the parent's unfinished card booking, and checks with Square that the earlier checkout wasn't paid. */
+async function unfinishedCardBooking(id: string) {
+  const profile = await requireUser("/portal");
+  const b = await loadBooking(id);
+  if (!b || b.parent_id !== profile.id) return { error: "Booking not found." } as const;
+  if (b.status !== "pending_payment" || !["pending", "failed"].includes(b.payment_status)) return { error: "This booking isn't waiting for a card payment. Refresh the page to see its status." } as const;
+  if (b.square_order_id && isSquareConfigured && isAdminClientConfigured) {
+    const r = await confirmBookingPayment({ reference: b.reference }, await getOrigin());
+    if (r.state === "paid") {
+      revalidatePath("/portal", "layout");
+      return { paid: true, message: "Good news: your earlier card payment went through, so you're booked in. A confirmation email is on its way." } as const;
+    }
+    if (r.state === "error") return { error: "We couldn't check your earlier payment with Square. Please try again in a minute." } as const;
+  }
+  return { b, profile } as const;
+}
+
+/** Starts a fresh card checkout for an unfinished card booking. */
+export async function resumeCardPayment(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(isSquareConfigured && isAdminClientConfigured)) return { error: "Card payments aren't available right now. Cancel this booking and book again with bank transfer, or contact us." };
+  const found = await unfinishedCardBooking(String(fd.get("id") ?? ""));
+  if ("error" in found) return { error: found.error };
+  if ("paid" in found) return { success: found.message };
+  const { b, profile } = found;
+  if (!b.enrolments.some((e) => e.status === "enrolled")) return { error: "The places for this booking are no longer held. Please cancel it and book again." };
+  let url: string;
+  try {
+    const origin = await getOrigin();
+    const checkout = await createCheckout({
+      reference: b.reference,
+      name: `${b.terms.name} – ${b.plan_name} – ${b.students.full_name}`,
+      amountCents: b.total_cents - b.paid_cents,
+      buyerEmail: profile.email,
+      redirectUrl: `${origin}/portal/book/complete?ref=${b.reference}`,
+      note: `${b.reference} · ${b.students.full_name} · ${b.plan_name}`,
+      attempt: Date.now().toString(36),
+    });
+    // Point the booking at the new order and restart the 30-minute hold, so the places stay held while they pay.
+    const { error } = await createAdminClient()
+      .from("bookings")
+      .update({ square_order_id: checkout.orderId, payment_status: "pending", created_at: new Date().toISOString() })
+      .eq("id", b.id)
+      .eq("status", "pending_payment");
+    if (error) throw new Error(error.message);
+    url = checkout.url;
+  } catch (e) {
+    console.error(`[square] Retry checkout for ${b.reference} failed: ${describeSquareError(e)}`);
+    return { error: "We couldn't start the card payment. Please try again, or cancel this booking and book again with bank transfer." };
+  }
+  redirect(url);
+}
+
+/** Cancels an unfinished card booking (nothing was paid) so the parent can book again. */
+export async function cancelUnpaidBooking(_: FormState, fd: FormData): Promise<FormState> {
+  const found = await unfinishedCardBooking(String(fd.get("id") ?? ""));
+  if ("error" in found) return { error: found.error };
+  if ("paid" in found) return { success: found.message };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_booking", { p_booking_id: found.b.id });
+  if (error) return { error: error.message };
+  revalidatePath("/portal", "layout");
+  redirect("/portal/book");
 }
