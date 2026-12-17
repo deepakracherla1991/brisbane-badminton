@@ -18,12 +18,13 @@ export default function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative flex min-h-[min(88vh,760px)] items-center overflow-hidden">
+      {/* Full-screen background video with an even tint, so the footage stays visible behind the text. */}
+      <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden">
         <Image src={site.heroMedia.poster} alt="" fill priority sizes="100vw" className="object-cover" />
         <HeroVideo />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-ink/30" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/40" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(217,32,39,0.25),transparent_60%)]" />
+        <div className="absolute inset-0 bg-ink/55" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink/80 via-ink/35 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
         <div className="container-x relative py-20 sm:py-28">
           <div className="max-w-3xl">
             <p className="eyebrow mb-5">{site.strapline}</p>

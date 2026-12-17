@@ -43,7 +43,7 @@ The home page hero can play a muted, looping background video. Put the files in 
 - `videoMobile` (optional): portrait 1080 × 1920 MP4, under about 5 MB. Phones held upright get this one.
 - `poster`: a still from the video. It shows while the video loads and for visitors who turn off motion.
 
-While both video paths are empty, the hero shows the poster photo.
+While both video paths are empty, the hero shows the poster photo. The current video is `public/videos/home-hero.mp4` (1024 × 576, 9 seconds, 1 MB); replace that file (same name) to change it.
 
 ### Academy programs (admin)
 
