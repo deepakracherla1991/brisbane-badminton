@@ -108,9 +108,9 @@ export const site = {
    * visitors who prefer reduced motion.
    */
   heroMedia: {
-    poster: "/images/gallery/main-page.jpg",
-    videoDesktop: "", // e.g. "/videos/home-hero-desktop.mp4" (1920 x 1080)
-    videoMobile: "", // e.g. "/videos/home-hero-mobile.mp4" (1080 x 1920)
+    poster: "/images/home/hero-poster.jpg",
+    videoDesktop: "/videos/home-hero.mp4", // 1024 x 576, 9 s, no sound
+    videoMobile: "", // optional portrait version, e.g. "/videos/home-hero-mobile.mp4" (1080 x 1920)
   },
 
   courtHire: {

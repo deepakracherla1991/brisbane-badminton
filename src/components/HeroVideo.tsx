@@ -15,7 +15,7 @@ export function HeroVideo() {
       muted
       loop
       playsInline
-      preload="metadata"
+      preload="auto"
       poster={poster}
       aria-hidden="true"
     >
