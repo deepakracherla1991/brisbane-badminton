@@ -52,6 +52,19 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
     .single<Booking>();
   if (error || !booking) return { ok: false, error: error?.message ?? "Couldn't make the booking. Please try again." };
 
+  // Bank transfer and PlayOn need the receipt, and PlayOn its voucher number (not needed on the waiting list).
+  if (booking.status !== "waitlisted" && !card) {
+    const missing = !(input.files ?? []).length
+      ? "Upload your payment receipt or PlayOn voucher."
+      : (input.paymentMethod === "playon" || input.paymentMethod === "playon-bank") && !input.voucher?.trim()
+        ? "Enter your PlayOn voucher number."
+        : null;
+    if (missing) {
+      await supabase.rpc("cancel_booking", { p_booking_id: booking.id });
+      return { ok: false, error: missing };
+    }
+  }
+
   const origin = await getOrigin();
   // Expired card holds may have freed places for waiting-list families.
   after(() => sendPlacementEmails(origin));

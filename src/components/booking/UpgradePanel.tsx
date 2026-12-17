@@ -228,14 +228,14 @@ export function UpgradePanel({
 
               {needsVoucher && (
                 <label className="block">
-                  <span className="text-sm font-medium text-zinc-200">PlayOn voucher number</span>
+                  <span className="text-sm font-medium text-zinc-200">PlayOn voucher number <span className="text-brand-300">*</span></span>
                   <input value={voucher} onChange={(e) => setVoucher(e.target.value)} maxLength={60} className="mt-1.5 w-full rounded-lg border border-line bg-ink px-3.5 py-2.5 text-white focus:border-brand-300 focus:outline-none" />
                 </label>
               )}
 
               {method && method !== "card" && (
                 <div>
-                  <p className="text-sm font-medium text-zinc-200">Upload payment receipt / PlayOn voucher</p>
+                  <p className="text-sm font-medium text-zinc-200">Upload payment receipt / PlayOn voucher <span className="text-brand-300">*</span></p>
                   <label className="mt-2 flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line p-5 text-center hover:border-white/40">
                     <Upload className="h-6 w-6 text-brand-300" aria-hidden="true" />
                     <span className="text-sm text-zinc-300">Tap to choose files</span>

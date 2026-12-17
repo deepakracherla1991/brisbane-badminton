@@ -509,14 +509,14 @@ export function BookingWizard({
 
                 {needsVoucher && (
                   <label className="block">
-                    <span className="text-sm font-medium text-zinc-200">PlayOn voucher number</span>
+                    <span className="text-sm font-medium text-zinc-200">PlayOn voucher number <span className="text-brand-300">*</span></span>
                     <input value={voucher} onChange={(e) => setVoucher(e.target.value)} maxLength={60} className="mt-1.5 w-full rounded-lg border border-line bg-ink px-3.5 py-2.5 text-white focus:border-brand-300 focus:outline-none" />
                   </label>
                 )}
 
                 {method && !isCard && (
                   <div>
-                    <p className="text-sm font-medium text-zinc-200">Upload payment receipt / PlayOn voucher</p>
+                    <p className="text-sm font-medium text-zinc-200">Upload payment receipt / PlayOn voucher <span className="text-brand-300">*</span></p>
                     <p className="mt-0.5 text-xs text-zinc-500">Photos or PDF, up to {uploadLimits.maxFiles} files, 10 MB each. Stored privately.</p>
                     <label className="mt-2 flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line p-6 text-center hover:border-white/40">
                       <Upload className="h-6 w-6 text-brand-300" aria-hidden="true" />
@@ -595,7 +595,7 @@ export function BookingWizard({
               className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600 disabled:opacity-50"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              {waitlist ? "Join waiting list" : isCard ? "Continue to secure payment" : "Submit booking"}
+              {waitlist ? "Join waiting list" : isCard ? "Continue to secure payment" : "Submit enrolment"}
             </button>
           )}
         </div>
