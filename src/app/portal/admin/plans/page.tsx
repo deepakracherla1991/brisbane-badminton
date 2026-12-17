@@ -5,11 +5,12 @@ import { requireAdmin } from "@/lib/portal/auth";
 import { formatPrice } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { savePlan } from "../booking-actions";
-import { TERM_STATUS_LABELS, classesRule, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { PlanPriceFields } from "@/components/portal/PlanPriceFields";
+import { TERM_STATUS_LABELS, classesRule, perClassBreakdown, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
 
 export const metadata: Metadata = { title: "Plans" };
 
-function PlanFields({ plan }: { plan?: Plan }) {
+function PlanFields({ plan, weeks }: { plan?: Plan; weeks: number }) {
   const check = (name: keyof Plan, label: string, def: boolean) => (
     <label className="flex items-center gap-2 text-sm text-zinc-300">
       <input type="checkbox" name={name} defaultChecked={plan ? Boolean(plan[name]) : def} className="h-4 w-4 accent-[#d92027]" /> {label}
@@ -17,18 +18,11 @@ function PlanFields({ plan }: { plan?: Plan }) {
   );
   return (
     <div className="grid gap-3 sm:grid-cols-4">
-      <label className={`${labelClass} sm:col-span-2`}>
+      <label className={`${labelClass} sm:col-span-4`}>
         Name
         <input name="name" required maxLength={80} defaultValue={plan?.name} className={inputClass} />
       </label>
-      <label className={labelClass}>
-        Price per term ($)
-        <input name="price" type="number" min={0} step="0.01" required defaultValue={plan ? (plan.price_cents / 100).toString() : ""} className={inputClass} />
-      </label>
-      <label className={labelClass}>
-        Lessons
-        <input name="lessons" type="number" min={1} required defaultValue={plan?.lessons ?? 10} className={inputClass} />
-      </label>
+      <PlanPriceFields initial={plan} weeks={weeks} />
       <label className={`${labelClass} sm:col-span-4`}>
         Description shown to parents
         <input name="description" maxLength={300} defaultValue={plan?.description ?? ""} className={inputClass} />
@@ -80,6 +74,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const { data: terms } = await supabase.from("terms").select("*").neq("status", "archived").order("starts_on").returns<BookingTerm[]>();
   const term = terms?.find((t) => t.id === termParam) ?? terms?.find((t) => t.status === "open") ?? terms?.[0];
   const { data: plans } = term ? await supabase.from("plans").select("*").eq("term_id", term.id).order("sort_order").returns<Plan[]>() : { data: [] as Plan[] };
+  const weeks = term ? termWeeks(term) : 10;
 
   return (
     <div className="space-y-8">
@@ -113,7 +108,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                       {!p.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Not offered</span>}
                       {p.is_main && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] text-brand-300">Recommended</span>}
                       <span className="block text-sm text-zinc-400">
-                        {p.lessons} lessons · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
+                        {perClassBreakdown(p) ?? `${p.lessons} classes · fixed price`} · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
                         {[p.sibling_discount && "sibling", p.early_bird && "early bird"].filter(Boolean).join(" + ") || "no"} discounts
                       </span>
                     </span>
@@ -122,7 +117,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                   <div className="border-t border-line p-5">
                     <ActionForm action={savePlan}>
                       <input type="hidden" name="id" value={p.id} />
-                      <PlanFields plan={p} />
+                      <PlanFields plan={p} weeks={weeks} />
                       <div className="mt-4">
                         <SubmitButton>Save plan</SubmitButton>
                       </div>
@@ -137,7 +132,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
             <h2 className="text-xl font-bold">Add a plan to {term.name}</h2>
             <ActionForm action={savePlan} resetOnSuccess className="mt-4">
               <input type="hidden" name="term_id" value={term.id} />
-              <PlanFields />
+              <PlanFields weeks={weeks} />
               <div className="mt-4">
                 <SubmitButton>Add plan</SubmitButton>
               </div>

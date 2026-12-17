@@ -22,6 +22,9 @@ export type Plan = {
   name: string;
   description: string | null;
   price_cents: number;
+  /** Set when the plan is priced per class: price_cents = price_per_class_cents × lessons (migration 0015). */
+  price_per_class_cents?: number | null;
+  /** Number of classes in the term. */
   lessons: number;
   /** Classes a week the parent must choose. Null = flexible, 1 to max_classes_per_week. */
   classes_per_week: number | null;
@@ -185,4 +188,17 @@ export function addDays(date: string, days: number) {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/** "9 classes × $42.50" for plans priced per class; null for fixed-price plans. */
+export function perClassBreakdown(plan: Pick<Plan, "price_per_class_cents" | "lessons">) {
+  if (plan.price_per_class_cents == null) return null;
+  const c = plan.price_per_class_cents;
+  return `${plan.lessons} ${plan.lessons === 1 ? "class" : "classes"} × $${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+}
+
+/** Weeks in a term (each weekly class runs about this many times). */
+export function termWeeks(term: Pick<BookingTerm, "starts_on" | "ends_on">) {
+  const days = (Date.parse(`${term.ends_on}T00:00:00Z`) - Date.parse(`${term.starts_on}T00:00:00Z`)) / 86_400_000;
+  return Math.floor(days / 7) + 1;
 }

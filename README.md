@@ -95,13 +95,13 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 
 **Staff** (Portal → admin):
 - **Terms & classes**: term status (draft → open → closed → archived, only one open), term settings (early bird and sibling amounts), duplicate a term, classes with levels, capacity and invite-only.
-- **Plans**: price, lessons, classes a week, make-ups, discounts, offered or not, per term.
+- **Plans**: term pricing, classes a week, make-ups, discounts, offered or not, per term. **Term pricing** is either **price per class × number of classes in the term** (the term price updates when you change either, e.g. 9 × $42.50 = $382.50, and parents see the breakdown) or a **fixed term price**. The form shows how many weeks the term has. Existing bookings keep the price they were booked at.
 - **Bookings**: open a booking (Review & approve), check the receipt, enter the **amount received** (the full amount approves and confirms the booking and emails the parent; less is saved as part paid), move a waitlisted booking into its classes, and see the full history (audit log).
 - **Staff notes** are saved on the child's profile (staff only) from the booking page or the Families page, and shown on both.
 - **Families**: each child's level, photo / video consent (parents can't change it once answered), Advanced Squad invites and staff notes.
 - **Terms & classes**: the classes table shows who is coming this week (booked, minus children away, plus make-ups) and a **Max kids** box per class.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql` and `0014_late_join_credits.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql`, `0014_late_join_credits.sql` and `0015_plan_price_per_class.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.

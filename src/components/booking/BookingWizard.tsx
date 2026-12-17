@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, ChevronLeft, Clock, FileText, Loader2, Lock, Upload, UserRound, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { createBooking, setChildLevel, type BookingResult } from "@/app/portal/book/actions";
-import { classesRule, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { classesRule, perClassBreakdown, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
 import { dayName, formatPrice, formatTime } from "@/lib/portal/format";
 import { BankDetails } from "@/components/booking/BankDetails";
 import { importantNotes, paymentMethods, playerOptions, uploadLimits } from "@/content/enrolment";
@@ -336,6 +336,7 @@ export function BookingWizard({
                       {q.total < q.base && <span className="ml-2 text-sm font-normal text-zinc-500 line-through">{formatPrice(q.base)}</span>}
                       <span className="text-sm font-normal text-zinc-400"> /term</span>
                     </span>
+                    {perClassBreakdown(p) && <span className="mt-0.5 block text-sm text-zinc-400">{perClassBreakdown(p)}</span>}
                     <span className="mt-2 block text-sm text-zinc-300">{p.description}</span>
                     <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-400">
                       <span className="text-white">{classesRule(p)}</span>
@@ -632,7 +633,10 @@ export function BookingWizard({
         {price && (
           <div className="mt-4 space-y-1 border-t border-line pt-4 text-sm">
             <p className="flex justify-between text-zinc-300">
-              <span>{plan?.name}</span>
+              <span>
+                {plan?.name}
+                {plan && perClassBreakdown(plan) && <span className="text-zinc-500"> ({perClassBreakdown(plan)})</span>}
+              </span>
               <span>{formatPrice(price.base)}</span>
             </p>
             {price.earlyBird > 0 && (
