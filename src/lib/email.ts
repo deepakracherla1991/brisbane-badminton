@@ -1,10 +1,13 @@
 import "server-only";
+import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
 import { site } from "@/content/site";
 import { paymentMethods } from "@/content/enrolment";
 
 const apiKey = process.env.RESEND_API_KEY;
 const from = process.env.EMAIL_FROM ?? `${site.name} <onboarding@resend.dev>`;
+/** Google only sends from the signed-in account or its aliases, so default to that account. */
+const smtpFrom = process.env.EMAIL_FROM ?? (process.env.SMTP_USER ? `${site.name} <${process.env.SMTP_USER}>` : from);
 const replyTo = process.env.EMAIL_REPLY_TO ?? site.contact.email;
 const resend = apiKey ? new Resend(apiKey) : null;
 
@@ -26,15 +29,70 @@ function layout(title: string, paragraphs: string[], cta?: { label: string; url:
 </div></div></body></html>`;
 }
 
-/** Sends an email via Resend. Without RESEND_API_KEY it logs the email instead, so local development works. */
 /** Whether an email went out, and if not, why (shown to staff). */
 export type EmailResult = { sent: true } | { sent: false; reason: string };
 
+// Google Workspace (or any SMTP server) is used when SMTP_HOST, SMTP_USER and SMTP_PASS are set.
+const smtpHost = process.env.SMTP_HOST;
+const smtpUser = process.env.SMTP_USER;
+const smtpPass = process.env.SMTP_PASS?.replace(/\s+/g, ""); // Google shows app passwords in groups of four
+const smtpPort = Number(process.env.SMTP_PORT || 465);
+let smtp: Transporter | null = null;
+function smtpTransport() {
+  if (!smtpHost || !smtpUser || !smtpPass) return null;
+  smtp ??= nodemailer.createTransport({
+    host: smtpHost,
+    port: smtpPort,
+    secure: smtpPort === 465, // 465 = TLS from the start; 587 upgrades with STARTTLS
+    requireTLS: smtpPort !== 465,
+    auth: { user: smtpUser, pass: smtpPass },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
+  });
+  return smtp;
+}
+
+/** Plain-text version of an email, for mail apps that don't show HTML. */
+function toText(html: string) {
+  return html
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, "$2: $1")
+    .replace(/<\/(p|h1|div|li)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Why Google refused to send, in words staff can act on. */
+function smtpReason(e: unknown) {
+  const err = e as { code?: string; responseCode?: number; message?: string };
+  if (err.code === "EAUTH" || err.responseCode === 535)
+    return "Google rejected the sign-in. Check SMTP_USER and SMTP_PASS (an app password, with 2-Step Verification on).";
+  if (err.code === "ETIMEDOUT" || err.code === "ECONNECTION" || err.code === "ESOCKET") return "couldn't connect to the mail server. Check SMTP_HOST and SMTP_PORT.";
+  if (err.responseCode === 553 || err.responseCode === 550) return `the mail server refused it: ${err.message ?? "check EMAIL_FROM matches SMTP_USER or one of its aliases"}`;
+  return err.message ?? "the mail server didn't respond";
+}
+
+/**
+ * Sends an email through Google Workspace (SMTP_* variables), else Resend (RESEND_API_KEY).
+ * With neither set it logs the email instead, so local development works.
+ */
 async function send(to: string, subject: string, html: string): Promise<EmailResult> {
   if (!to) return { sent: false, reason: "no email address" };
+  const transport = smtpTransport();
+  if (transport) {
+    try {
+      await transport.sendMail({ from: smtpFrom, to, replyTo, subject, html, text: toText(html) });
+      return { sent: true };
+    } catch (e) {
+      console.error(`[email] SMTP failed to send "${subject}" to ${to}:`, e);
+      return { sent: false, reason: smtpReason(e) };
+    }
+  }
   if (!resend) {
-    console.info(`[email] RESEND_API_KEY not set; would send "${subject}" to ${to}`);
-    return { sent: false, reason: "email isn't set up (RESEND_API_KEY is missing)" };
+    console.info(`[email] Email not set up; would send "${subject}" to ${to}`);
+    return { sent: false, reason: "email isn't set up (add the SMTP_ variables for Google Workspace, or RESEND_API_KEY)" };
   }
   try {
     const { error } = await resend.emails.send({ from, to, replyTo, subject, html });

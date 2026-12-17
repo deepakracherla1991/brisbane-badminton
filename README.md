@@ -193,9 +193,12 @@ A mobile number is required. Parents without one (for example, people who signed
 
 ### Emails
 
-- **Sign-up confirmation and password reset** emails are sent by Supabase. Its built-in sender is limited to a few emails per hour, so before going live set up custom SMTP under **Authentication → Emails → SMTP Settings** (Resend provides SMTP).
+- **Sign-up confirmation and password reset** emails are sent by Supabase. Its built-in sender is limited to a few emails per hour, so before going live set up custom SMTP under **Authentication → Emails → SMTP Settings** (use `smtp.gmail.com`, port 465, with the same Google account and app password, or Resend's SMTP).
 - **Payment approved** emails go to the parent when an admin records the payment on a booking (full amount: "Payment approved", part payment: "Payment received"). After approving, the admin message says whether the email was sent, or why not.
-- **Enrolment, waitlist and "a place opened up"** emails are sent by the site through [Resend](https://resend.com). Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend). Without a key, these emails are printed in the server log instead.
+- **Enrolment, waitlist and "a place opened up"** emails are sent by the site through **Google Workspace** or [Resend](https://resend.com):
+  - **Google Workspace** (used when set): `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` (the sending account, e.g. academy@badmintonbrisbane.com.au) and `SMTP_PASS` (an [app password](https://myaccount.google.com/apppasswords) for that account; it needs 2-Step Verification). `EMAIL_FROM` must be that account or one of its aliases. Sent emails appear in the account's Sent folder. Limit: about 2,000 a day.
+  - **Resend**: `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend).
+  - With neither, emails are printed in the server log instead.
 
 ### How it's built
 
