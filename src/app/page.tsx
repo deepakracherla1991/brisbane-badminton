@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Award, BadgeDollarSign, GraduationCap, LayoutGrid, Ticket, Users, type LucideIcon } from "lucide-react";
 import { ButtonLink, CtaBand, FeatureSplit, SectionHeading } from "@/components/ui";
 import { site } from "@/content/site";
+import { HeroVideo } from "@/components/HeroVideo";
 
 const icons: Record<string, LucideIcon> = {
   courts: LayoutGrid,
@@ -17,13 +18,14 @@ export default function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden">
-        <Image src="/images/gallery/main-page.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
+      <section className="relative flex min-h-[min(88vh,760px)] items-center overflow-hidden">
+        <Image src={site.heroMedia.poster} alt="" fill priority sizes="100vw" className="object-cover" />
+        <HeroVideo />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-ink/30" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/40" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(217,32,39,0.25),transparent_60%)]" />
-        <div className="container-x relative grid gap-12 py-20 sm:py-28 lg:grid-cols-[1.3fr_1fr] lg:items-end">
-          <div>
+        <div className="container-x relative py-20 sm:py-28">
+          <div className="max-w-3xl">
             <p className="eyebrow mb-5">{site.strapline}</p>
             <h1 className="text-5xl font-bold leading-[0.95] sm:text-7xl lg:text-8xl">
               Built for
@@ -41,18 +43,6 @@ export default function HomePage() {
               </ButtonLink>
             </div>
           </div>
-
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
-            {site.stats.map((s) => (
-              <div key={s.label} className="bg-ink-2/85 p-5 backdrop-blur-sm sm:p-6">
-                <dt className="sr-only">{s.label}</dt>
-                <dd>
-                  <span className="block font-display text-4xl font-bold text-white sm:text-5xl">{s.value}</span>
-                  <span className="mt-1 block text-sm text-zinc-400">{s.label}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
         </div>
       </section>
 

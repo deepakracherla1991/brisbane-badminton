@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, Loader2, Lock, Plus, Upload, UserRound, X } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, FileText, Loader2, Lock, Plus, Upload, UserRound, X } from "lucide-react";
 import {
   advancedSession,
   bankDetails,
@@ -42,6 +42,7 @@ import { createClient } from "@/lib/supabase/client";
 import { addChild, submitEnrolment, type SubmitResult } from "@/app/academy/enrol/actions";
 import type { Student } from "@/lib/portal/types";
 import { DateInput } from "@/components/portal/DateInput";
+import { BankDetails } from "@/components/booking/BankDetails";
 
 const DRAFT_KEY = "bb-enrol-draft-v3";
 const sessionDays = [...new Set(kidsSessions.map((s) => s.day))];
@@ -85,47 +86,6 @@ function Select({ value, onChange, options, placeholder, error }: { value: strin
 }
 
 const opts = (list: string[]) => list.map((o) => ({ value: o, label: o }));
-
-function CopyButton({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        navigator.clipboard?.writeText(text).then(() => {
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        });
-      }}
-      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-white/10 hover:text-white"
-      aria-label={`Copy ${text}`}
-    >
-      {done ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {done ? "Copied" : "Copy"}
-    </button>
-  );
-}
-
-function BankDetails({ reference }: { reference: string }) {
-  const rows = [
-    ["Account name", bankDetails.accountName],
-    ["BSB", bankDetails.bsb],
-    ["Account number", bankDetails.accountNumber],
-    ["Reference", reference],
-  ];
-  return (
-    <dl className="divide-y divide-line rounded-xl border border-line bg-ink">
-      {rows.map(([k, val]) => (
-        <div key={k} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-          <dt className="text-zinc-400">{k}</dt>
-          <dd className="flex items-center gap-2 text-right font-medium text-white">
-            {val}
-            <CopyButton text={val} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 const childFromStudent = (s: Student): ChildInput => ({
   studentId: s.id,
@@ -682,7 +642,7 @@ export function EnrolmentForm({
 
               {adding ? (
                 <div className="rounded-xl border border-line bg-ink p-4">
-                  <p className="font-medium text-white">Add a child</p>
+                  <p className="font-medium text-white">Add a player</p>
                   <div className="mt-3 grid gap-4 sm:grid-cols-3">
                     <Field label="Full name" required>
                       <input value={newChild.name} onChange={(e) => setNewChild({ ...newChild, name: e.target.value })} maxLength={120} className={`${input} border-line`} />
@@ -697,7 +657,7 @@ export function EnrolmentForm({
                   {addError && <p className="mt-2 text-sm text-red-300">{addError}</p>}
                   <div className="mt-4 flex gap-2">
                     <button type="button" onClick={saveNewChild} disabled={addBusy} className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60">
-                      {addBusy && <Loader2 className="h-4 w-4 animate-spin" />} Add child
+                      {addBusy && <Loader2 className="h-4 w-4 animate-spin" />} Add player
                     </button>
                     {students.length > 0 && (
                       <button type="button" onClick={() => setAdding(false)} className="rounded-full px-4 py-2 text-sm text-zinc-400 hover:text-white">
@@ -709,7 +669,7 @@ export function EnrolmentForm({
               ) : (
                 v.children.length < MAX_CHILDREN && (
                   <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-full border border-dashed border-white/30 px-4 py-2 text-sm text-zinc-200 hover:border-white">
-                    <Plus className="h-4 w-4" aria-hidden="true" /> Add a child
+                    <Plus className="h-4 w-4" aria-hidden="true" /> Add a player
                   </button>
                 )
               )}
@@ -893,7 +853,7 @@ export function EnrolmentForm({
                 </ul>
                 <label className="mt-4 flex items-start gap-3 text-sm text-zinc-200">
                   <input type="checkbox" checked={v.agree} onChange={(e) => set("agree", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#d92027]" />
-                  I have read and agree to the important notes above.
+                  I have read and agree to the important notes above. <span className="text-brand-300">*</span>
                 </label>
                 {errors.agree && <p className="mt-2 text-sm text-red-300">{errors.agree}</p>}
               </div>

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { CalendarDays, CreditCard, GraduationCap, UserPlus, Users } from "lucide-react";
+import { CalendarDays, CreditCard, GraduationCap, Phone, UserPlus, Users } from "lucide-react";
+import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
+import { savePhone } from "./actions";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { ADMIN_HOME, getCurrentProfile } from "@/lib/portal/auth";
@@ -107,6 +109,8 @@ export default async function PortalHome() {
   const profile = await getCurrentProfile();
   if (!profile) return <Landing />;
   if (profile.role === "admin") redirect(ADMIN_HOME);
+  // A mobile number is required before anything else in the portal.
+  if (!profile.phone) return <MobileGate name={profile.full_name.split(" ")[0] || "there"} />;
 
   const supabase = await createClient();
   const [{ data: students }, { data: rows }, { data: forms }, { data: bookings }] = await Promise.all([
@@ -154,23 +158,13 @@ export default async function PortalHome() {
         <ButtonLink href="/portal/book">Book classes</ButtonLink>
       </div>
 
-      {!profile.phone && (
-        <div className="card flex flex-col gap-4 border-amber-500/40 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-bold">Add your mobile number</h2>
-            <p className="mt-1 text-sm text-zinc-400">We need a contact number before you can enrol, so our coaches can reach you.</p>
-          </div>
-          <ButtonLink href="/portal/account">Add mobile</ButtonLink>
-        </div>
-      )}
-
       {!students?.length && (
         <div className="card flex flex-col gap-4 border-brand/40 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-bold">First, add a student</h2>
+            <h2 className="text-xl font-bold">First, add a player</h2>
             <p className="mt-1 text-sm text-zinc-400">Add yourself and/or your children so you can enrol them in classes.</p>
           </div>
-          <ButtonLink href="/portal/students">Add a student</ButtonLink>
+          <ButtonLink href="/portal/students">Add a player</ButtonLink>
         </div>
       )}
 
@@ -289,6 +283,33 @@ export default async function PortalHome() {
         </a>
         .
       </p>
+    </div>
+  );
+}
+
+/** Shown instead of the dashboard until the parent saves a mobile number. */
+function MobileGate({ name }: { name: string }) {
+  return (
+    <div className="mx-auto max-w-xl space-y-6">
+      <div>
+        <p className="eyebrow mb-2">Welcome</p>
+        <h1 className="text-4xl font-bold">Hi {name}!</h1>
+      </div>
+      <div className="card border-brand/40 p-6 sm:p-8">
+        <h2 className="flex items-center gap-2 text-2xl font-bold">
+          <Phone className="h-6 w-6 text-brand-300" aria-hidden="true" /> Add your mobile number
+        </h2>
+        <p className="mt-2 text-zinc-400">We need a contact number before you can continue, so our coaches can reach you.</p>
+        <ActionForm action={savePhone} className="mt-5">
+          <label className={labelClass}>
+            Mobile number <span className="text-brand-300">*</span>
+            <input name="phone" type="tel" required maxLength={30} autoComplete="tel" placeholder="04xx xxx xxx" className={inputClass} />
+          </label>
+          <div className="mt-4">
+            <SubmitButton pendingText="Saving…">Save and continue</SubmitButton>
+          </div>
+        </ActionForm>
+      </div>
     </div>
   );
 }

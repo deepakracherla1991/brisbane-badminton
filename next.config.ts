@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
 
+const supabaseHost = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").hostname;
+  } catch {
+    return "";
+  }
+})();
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
@@ -16,8 +24,11 @@ const nextConfig: NextConfig = {
   images: {
     // Serve modern formats (AVIF, then WebP) where the browser supports them.
     formats: ["image/avif", "image/webp"],
-    // Add the host of any remote images you reference in src/content/site.ts
-    remotePatterns: [{ protocol: "https", hostname: "storage.googleapis.com" }],
+    // Remote image hosts: any referenced in src/content/site.ts, plus Supabase storage (program photos).
+    remotePatterns: [
+      { protocol: "https", hostname: "storage.googleapis.com" },
+      ...(supabaseHost ? [{ protocol: "https" as const, hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }] : []),
+    ],
   },
 };
 

@@ -35,6 +35,20 @@ Any image area without a photo shows a branded court-line graphic. To add or swa
 
 Remote images must have their host listed in `next.config.ts` under `images.remotePatterns`.
 
+### Home page video
+
+The home page hero can play a muted, looping background video. Put the files in `public/videos/` and set them in `site.heroMedia` in `src/content/site.ts`:
+
+- `videoDesktop`: landscape 1920 × 1080 MP4 (H.264), 10–20 seconds, no sound, under about 8 MB.
+- `videoMobile` (optional): portrait 1080 × 1920 MP4, under about 5 MB. Phones held upright get this one.
+- `poster`: a still from the video. It shows while the video loads and for visitors who turn off motion.
+
+While both video paths are empty, the hero shows the poster photo.
+
+### Academy programs (admin)
+
+The program cards on `/academy` are managed in the portal under **Admin → Programs**: add a program, upload a photo (JPG, PNG, WebP or AVIF, up to 5 MB), set the button link and display order, hide or delete. Changes show on the website as soon as they are saved. Photos are stored in the public Supabase bucket `program-images`. This needs `supabase/migrations/0013_academy_programs.sql`, which also copies in the six programs from `site.ts`. Until it is run, the website shows the programs in `site.ts`.
+
 ## Structure
 
 ```
@@ -87,7 +101,7 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 - **Families**: each child's level, photo / video consent (parents can't change it once answered), Advanced Squad invites and staff notes.
 - **Terms & classes**: the classes table shows who is coming this week (booked, minus children away, plus make-ups) and a **Max kids** box per class.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql` and `0012_waitlist_autoplace.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql` and `0013_academy_programs.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.
@@ -175,12 +189,16 @@ The sign-in and sign-up pages show a **Continue with Google** button once `NEXT_
 4. Copy the **Client ID** and **Client secret** into Supabase **Authentication → Sign In / Providers → Google**, enable it and save.
 5. Add `NEXT_PUBLIC_AUTH_GOOGLE=true` to `.env.local` and restart `npm run dev`.
 
-Google doesn't share a mobile number, so people who sign up with Google are asked to add one on the **Account** page before their first enrolment.
+A mobile number is required. Parents without one (for example, people who signed up with Google, which doesn't share it) see only an "Add your mobile number" form on the dashboard until they save one, and the other parent pages redirect there.
 
 ### Emails
 
-- **Sign-up confirmation and password reset** emails are sent by Supabase. Its built-in sender is limited to a few emails per hour, so before going live set up custom SMTP under **Authentication → Emails → SMTP Settings** (Resend provides SMTP).
-- **Enrolment, waitlist and "a place opened up"** emails are sent by the site through [Resend](https://resend.com). Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend). Without a key, these emails are printed in the server log instead.
+- **Sign-up confirmation and password reset** emails are sent by Supabase. Its built-in sender is limited to a few emails per hour, so before going live set up custom SMTP under **Authentication → Emails → SMTP Settings** (use `smtp.gmail.com`, port 465, with the same Google account and app password, or Resend's SMTP).
+- **Payment approved** emails go to the parent when an admin records the payment on a booking (full amount: "Payment approved", part payment: "Payment received"). After approving, the admin message says whether the email was sent, or why not.
+- **Enrolment, waitlist and "a place opened up"** emails are sent by the site through **Google Workspace** or [Resend](https://resend.com):
+  - **Google Workspace** (used when set): `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` (the sending account, e.g. academy@badmintonbrisbane.com.au) and `SMTP_PASS` (an [app password](https://myaccount.google.com/apppasswords) for that account; it needs 2-Step Verification). `EMAIL_FROM` must be that account or one of its aliases. Sent emails appear in the account's Sent folder. Limit: about 2,000 a day.
+  - **Resend**: `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend).
+  - With neither, emails are printed in the server log instead.
 
 ### How it's built
 

@@ -102,12 +102,16 @@ export const site = {
     { icon: "value", label: "Best-value court hire" },
   ],
 
-  stats: [
-    { value: "9", label: "BWF-standard courts" },
-    { value: "7", label: "days a week" },
-    { value: "100+", label: "academy members" },
-    { value: "$15", label: "per hour off-peak, from" },
-  ],
+  /**
+   * Home page hero. Add the two video files to public/videos (see the video brief) and set their paths here;
+   * leave them empty to show the poster photo only. The poster also shows while the video loads and for
+   * visitors who prefer reduced motion.
+   */
+  heroMedia: {
+    poster: "/images/gallery/main-page.jpg",
+    videoDesktop: "", // e.g. "/videos/home-hero-desktop.mp4" (1920 x 1080)
+    videoMobile: "", // e.g. "/videos/home-hero-mobile.mp4" (1080 x 1920)
+  },
 
   courtHire: {
     points: [

@@ -218,8 +218,8 @@ export const importantNotes = [
   "Current academy students receive priority placement.",
   "New students may be assessed and placed into the most suitable group.",
   "Places are limited and subject to availability. Preferred sessions are subject to final confirmation by Brisbane Badminton Academy.",
-  "Bookings can't be cancelled or refunded. You can upgrade to a bigger plan in the portal and pay the difference.",
-  "Can't make a class? Cancel it in the portal before the notice cut-off shown there (usually 24 hours) and within your plan's limit (usually 2 per term) for a class credit, then book a make-up in another class with a free place in the same term. Unused credits don't carry over to the next term. The Starter Plan has no make-ups.",
+  "Classes once enrolled can't be cancelled or refunded. You can upgrade to a next level in the portal and pay the difference.",
+  "Can't make a class? Cancel it in the portal before the notice cut-off shown (24 hours prior) and within your class limit (maximum 2 per term) for a class credit, then book a make-up in another class with a free place in the same term. Unused credits don't carry over to the next term. The Starter Plan has no make-ups.",
   "If paying by bank transfer or PlayOn, your payment receipt and/or PlayOn voucher details must be submitted with this form.",
   "Non-marking shoes are required for all players.",
 ];

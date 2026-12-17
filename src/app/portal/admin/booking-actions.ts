@@ -204,7 +204,7 @@ export async function updateBooking(_: FormState, fd: FormData): Promise<FormSta
 
   let patch: Partial<Booking> = {};
   let message = "Saved.";
-  let emailApproved = false;
+  let email: { kind: "approved" | "part_paid"; note?: string } | null = null;
   switch (action) {
     case "approve": {
       // The amount received must be recorded. The full amount confirms the booking; less is part paid.
@@ -214,11 +214,12 @@ export async function updateBooking(_: FormState, fd: FormData): Promise<FormSta
       const paid = b.paid_cents + amount;
       if (paid >= b.total_cents) {
         patch = { payment_status: "paid", paid_cents: paid, paid_at: new Date().toISOString(), status: b.status === "reserved" || b.status === "pending_payment" ? "confirmed" : b.status };
-        message = `Recorded ${formatPrice(amount)}. Payment approved and booking confirmed; the parent has been emailed.`;
-        emailApproved = true;
+        message = `Recorded ${formatPrice(amount)}. Payment approved and booking confirmed.`;
+        email = { kind: "approved" };
       } else {
         patch = { payment_status: "part_paid", paid_cents: paid };
         message = `Recorded ${formatPrice(amount)}. ${formatPrice(b.total_cents - paid)} still owing.`;
+        email = { kind: "part_paid", note: `Received ${formatPrice(amount)}; ${formatPrice(b.total_cents - paid)} still owing.` };
       }
       break;
     }
@@ -248,9 +249,10 @@ export async function updateBooking(_: FormState, fd: FormData): Promise<FormSta
   const { error } = await supabase.from("bookings").update(patch).eq("id", id);
   if (error) return { error: error.message };
   await audit(admin.id, `booking.${action}`, "booking", id, { status: b.status, payment_status: b.payment_status, paid_cents: b.paid_cents }, patch);
-  if (emailApproved)
-    await sendBookingEmail({
-      kind: "approved",
+  if (email) {
+    const sent = await sendBookingEmail({
+      kind: email.kind,
+      note: email.note,
       to: b.profiles.email,
       parentName: b.profiles.full_name,
       childName: b.students.full_name,
@@ -262,6 +264,8 @@ export async function updateBooking(_: FormState, fd: FormData): Promise<FormSta
       paymentMethod: b.payment_method,
       origin: await getOrigin(),
     });
+    message += sent.sent ? ` A confirmation email was sent to ${b.profiles.email}.` : ` The confirmation email was NOT sent: ${sent.reason}.`;
+  }
   refresh();
   return { success: message };
 }

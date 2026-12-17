@@ -47,7 +47,7 @@ export function Footer() {
             ))}
             <li>
               <Link href="/portal" className="text-zinc-300 hover:text-white">
-                Academy portal
+                Academy login
               </Link>
             </li>
             <li className="hide-in-app">

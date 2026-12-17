@@ -1,10 +1,13 @@
 import "server-only";
+import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
 import { site } from "@/content/site";
 import { paymentMethods } from "@/content/enrolment";
 
 const apiKey = process.env.RESEND_API_KEY;
 const from = process.env.EMAIL_FROM ?? `${site.name} <onboarding@resend.dev>`;
+/** Google only sends from the signed-in account or its aliases, so default to that account. */
+const smtpFrom = process.env.EMAIL_FROM ?? (process.env.SMTP_USER ? `${site.name} <${process.env.SMTP_USER}>` : from);
 const replyTo = process.env.EMAIL_REPLY_TO ?? site.contact.email;
 const resend = apiKey ? new Resend(apiKey) : null;
 
@@ -26,15 +29,82 @@ function layout(title: string, paragraphs: string[], cta?: { label: string; url:
 </div></div></body></html>`;
 }
 
-/** Sends an email via Resend. Without RESEND_API_KEY it logs the email instead, so local development works. */
-async function send(to: string, subject: string, html: string) {
-  if (!to) return;
-  if (!resend) {
-    console.info(`[email] RESEND_API_KEY not set; would send "${subject}" to ${to}`);
-    return;
+/** Whether an email went out, and if not, why (shown to staff). */
+export type EmailResult = { sent: true } | { sent: false; reason: string };
+
+// Google Workspace (or any SMTP server) is used when SMTP_HOST, SMTP_USER and SMTP_PASS are set.
+const smtpHost = process.env.SMTP_HOST;
+const smtpUser = process.env.SMTP_USER;
+const smtpPass = process.env.SMTP_PASS?.replace(/\s+/g, ""); // Google shows app passwords in groups of four
+const smtpPort = Number(process.env.SMTP_PORT || 465);
+let smtp: Transporter | null = null;
+function smtpTransport() {
+  if (!smtpHost || !smtpUser || !smtpPass) return null;
+  smtp ??= nodemailer.createTransport({
+    host: smtpHost,
+    port: smtpPort,
+    secure: smtpPort === 465, // 465 = TLS from the start; 587 upgrades with STARTTLS
+    requireTLS: smtpPort !== 465,
+    auth: { user: smtpUser, pass: smtpPass },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
+  });
+  return smtp;
+}
+
+/** Plain-text version of an email, for mail apps that don't show HTML. */
+function toText(html: string) {
+  return html
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, "$2: $1")
+    .replace(/<\/(p|h1|div|li)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Why Google refused to send, in words staff can act on. */
+function smtpReason(e: unknown) {
+  const err = e as { code?: string; responseCode?: number; message?: string };
+  if (err.code === "EAUTH" || err.responseCode === 535)
+    return "Google rejected the sign-in. Check SMTP_USER and SMTP_PASS (an app password, with 2-Step Verification on).";
+  if (err.code === "ETIMEDOUT" || err.code === "ECONNECTION" || err.code === "ESOCKET") return "couldn't connect to the mail server. Check SMTP_HOST and SMTP_PORT.";
+  if (err.responseCode === 553 || err.responseCode === 550) return `the mail server refused it: ${err.message ?? "check EMAIL_FROM matches SMTP_USER or one of its aliases"}`;
+  return err.message ?? "the mail server didn't respond";
+}
+
+/**
+ * Sends an email through Google Workspace (SMTP_* variables), else Resend (RESEND_API_KEY).
+ * With neither set it logs the email instead, so local development works.
+ */
+async function send(to: string, subject: string, html: string): Promise<EmailResult> {
+  if (!to) return { sent: false, reason: "no email address" };
+  const transport = smtpTransport();
+  if (transport) {
+    try {
+      await transport.sendMail({ from: smtpFrom, to, replyTo, subject, html, text: toText(html) });
+      return { sent: true };
+    } catch (e) {
+      console.error(`[email] SMTP failed to send "${subject}" to ${to}:`, e);
+      return { sent: false, reason: smtpReason(e) };
+    }
   }
-  const { error } = await resend.emails.send({ from, to, replyTo, subject, html });
-  if (error) console.error(`[email] Failed to send "${subject}" to ${to}: ${error.message}`);
+  if (!resend) {
+    console.info(`[email] Email not set up; would send "${subject}" to ${to}`);
+    return { sent: false, reason: "email isn't set up (add the SMTP_ variables for Google Workspace, or RESEND_API_KEY)" };
+  }
+  try {
+    const { error } = await resend.emails.send({ from, to, replyTo, subject, html });
+    if (error) {
+      console.error(`[email] Failed to send "${subject}" to ${to}: ${error.message}`);
+      return { sent: false, reason: error.message };
+    }
+    return { sent: true };
+  } catch (e) {
+    console.error(`[email] Failed to send "${subject}" to ${to}:`, e);
+    return { sent: false, reason: "the email service didn't respond" };
+  }
 }
 
 export async function sendPromotedEmails(promotions: { email: string; student_name: string; class_name: string }[], origin: string) {
@@ -159,7 +229,7 @@ const ACADEMY_INBOX = process.env.ACADEMY_NOTIFY_EMAIL ?? site.contact.email;
 
 /** Booking pending / received / paid / waiting list: email the parent (and the academy for new bookings). */
 export async function sendBookingEmail(b: {
-  kind: "received" | "paid" | "waitlisted" | "approved" | "rejected" | "upgraded" | "placed";
+  kind: "received" | "paid" | "waitlisted" | "approved" | "part_paid" | "rejected" | "upgraded" | "placed";
   to: string;
   parentName: string;
   childName: string;
@@ -171,7 +241,7 @@ export async function sendBookingEmail(b: {
   paymentMethod: string;
   note?: string;
   origin: string;
-}) {
+}): Promise<EmailResult> {
   const s = (v: string) => `<strong>${escape(v)}</strong>`;
   const money = `$${(b.totalCents / 100).toLocaleString("en-AU", { minimumFractionDigits: b.totalCents % 100 ? 2 : 0 })}`;
   const details = `Reference: ${s(b.reference)}<br>Term: ${escape(b.termName)}<br>Plan: ${escape(b.planName)}<br>Classes: ${b.classes.map(escape).join("; ")}<br>Amount: ${escape(money)}`;
@@ -181,14 +251,16 @@ export async function sendBookingEmail(b: {
     paid: { subject: `Booking confirmed: ${b.childName} – ${b.reference}`, title: "Payment received, you're booked in!", lead: `Thanks! We've received your card payment and ${s(b.childName)} is booked in.` },
     waitlisted: { subject: `Waiting list: ${b.childName} – ${b.reference}`, title: "You're on the waiting list", lead: `A class you chose is full, so ${s(b.childName)} is on the waiting list. No payment is taken until a place is offered and accepted.` },
     approved: { subject: `Payment approved: ${b.childName} – ${b.reference}`, title: "Payment approved, you're booked in!", lead: `We've checked your payment and ${s(b.childName)}'s booking is confirmed.` },
+    part_paid: { subject: `Payment received: ${b.childName} – ${b.reference}`, title: "Payment received", lead: `Thanks! We've recorded a payment for ${s(b.childName)}'s booking.${b.note ? ` ${escape(b.note)}` : ""}` },
     placed: { subject: `A place opened up: ${b.childName} – ${b.reference}`, title: "Good news, a place opened up!", lead: `${s(b.childName)} has moved off the waiting list and into their classes.${b.note ? ` ${escape(b.note)}` : ""}` },
     upgraded: { subject: `Booking upgraded: ${b.childName} – ${b.reference}`, title: "Booking upgraded", lead: `${s(b.childName)}'s booking is now the ${s(b.planName)}.${b.note ? ` ${escape(b.note)}` : ""}` },
     rejected: { subject: `Payment needs attention: ${b.reference}`, title: "We couldn't verify your payment", lead: `We couldn't match the payment for ${s(b.childName)}'s booking.${b.note ? ` Note from the academy: ${escape(b.note)}` : ""} Please reply to this email or call us.` },
   }[b.kind];
-  await send(b.to, copy.subject, layout(copy.title, [`Hi ${escape(b.parentName.split(" ")[0] || "there")},`, copy.lead, details], { label: "View my bookings", url: `${b.origin}/portal` }));
+  const result = await send(b.to, copy.subject, layout(copy.title, [`Hi ${escape(b.parentName.split(" ")[0] || "there")},`, copy.lead, details], { label: "View my bookings", url: `${b.origin}/portal` }));
   if (b.kind === "received" || b.kind === "paid" || b.kind === "waitlisted") {
     await send(ACADEMY_INBOX, `New booking ${b.reference}: ${b.childName} (${b.planName})`, layout(`New booking: ${b.childName}`, [`Parent: ${escape(b.parentName)} (${escape(b.to)})`, `Status: ${escape(copy.title)} · ${escape(method)}`, details], { label: "Open in admin", url: `${b.origin}/portal/admin/bookings` }));
   }
+  return result;
 }
 
 /** A parent changed a booking (class cancelled for a credit, make-up booked or changed): confirmation to the parent. Staff see these on the admin Today dashboard. */
