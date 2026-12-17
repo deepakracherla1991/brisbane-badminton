@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarX2, ChevronLeft, CreditCard, RefreshCcw, Ticket } from "lucide-react";
+import { CalendarDays, CalendarX2, ChevronLeft, CreditCard, RefreshCcw, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireParent } from "@/lib/portal/auth";
 import { classTime, formatPrice, formatTime } from "@/lib/portal/format";
@@ -90,6 +90,14 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
     .flatMap((c) => sessionDates(from, term.ends_on, c.day_of_week).map((date) => ({ c, date })))
     .filter(({ c, date }) => sessionStart(date, c.start_time) > now)
     .sort((x, y) => x.date.localeCompare(y.date) || x.c.start_time.localeCompare(y.c.start_time));
+
+  // Plans without make-ups (Starter): their lessons are the first sessions from the term start, or from the booking date if booked later.
+  const bookedOn = new Date(b.created_at).toLocaleDateString("en-CA", { timeZone: "Australia/Brisbane" });
+  const lessonsFrom = bookedOn > term.starts_on ? bookedOn : term.starts_on;
+  const planSessions = mine
+    .flatMap((c) => sessionDates(lessonsFrom, term.ends_on, c.day_of_week).map((date) => ({ c, date })))
+    .sort((x, y) => x.date.localeCompare(y.date) || x.c.start_time.localeCompare(y.c.start_time))
+    .slice(0, b.lessons);
 
   // Sessions open for a make-up: suitable classes with a free place, in the future.
   const makeupSessions = (classes ?? [])
@@ -188,14 +196,31 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
         <section className="card space-y-4 p-5 sm:p-6">
           <div>
             <h2 className="flex items-center gap-2 text-2xl font-bold">
-              <CalendarX2 className="h-5 w-5 text-brand-300" aria-hidden="true" /> Can&apos;t make a class?
+              {limit === 0 ? <CalendarDays className="h-5 w-5 text-brand-300" aria-hidden="true" /> : <CalendarX2 className="h-5 w-5 text-brand-300" aria-hidden="true" />}
+              {limit === 0 ? "Your classes" : <>Can&apos;t make a class?</>}
             </h2>
             <p className="mt-1 text-sm text-zinc-400">
               {limit === 0
-                ? `The ${b.plan_name} doesn't include make-up lessons.`
+                ? `Your ${b.lessons} classes are below. The ${b.plan_name} doesn't include make-up lessons, so missed classes can't be swapped or credited.`
                 : `Cancel a class at least ${notice} hours before it starts and you'll get a class credit for a make-up in another class this term. ${used} of ${limit} cancellations used this term.`}
             </p>
           </div>
+          {limit === 0 && (
+            <ul className="divide-y divide-line rounded-xl border border-line">
+              {planSessions.map(({ c, date }, i) => {
+                const done = sessionStart(date, c.end_time) <= now;
+                return (
+                  <li key={`${c.id}|${date}`} className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <span className={done ? "text-zinc-500" : "text-zinc-200"}>
+                      <span className={done ? "font-medium" : "font-medium text-white"}>{shortDate(date)}</span> · {formatTime(c.start_time)} · {c.name}
+                    </span>
+                    <span className="text-xs text-zinc-500">{done ? "Done" : `Class ${i + 1} of ${b.lessons}`}</span>
+                  </li>
+                );
+              })}
+              {!planSessions.length && <li className="px-4 py-3 text-sm text-zinc-400">No classes left this term.</li>}
+            </ul>
+          )}
           {limit > 0 && (
             <ul className="divide-y divide-line rounded-xl border border-line">
               {upcoming.slice(0, 12).map(({ c, date }) => {
