@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/portal/auth";
 import { classTime, termDates } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { DateInput } from "@/components/portal/DateInput";
-import { createTerm, setClassCapacity } from "./actions";
+import { createTerm, setClassCapacity, setClassLevels } from "./actions";
+import { playerOptions } from "@/content/enrolment";
 import { duplicateTerm, saveTermSettings, setTermStatus } from "./booking-actions";
 import { TERM_STATUS_LABELS, addDays, brisbaneToday, shortDate, type BookingTerm, type TermStatus } from "@/lib/booking/types";
 import type { AcademyClass, Enrolment } from "@/lib/portal/types";
@@ -40,9 +41,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const terms = (allTerms ?? []).filter((t) => archived || t.status !== "archived" || t.id === termParam);
   const term = allTerms?.find((t) => t.id === termParam) ?? allTerms?.find((t) => t.status === "open") ?? terms[0];
 
-  const { data: classes } = term
+  const { data: rawClasses } = term
     ? await supabase.from("classes").select("*").eq("term_id", term.id).order("day_of_week").order("start_time").returns<AcademyClass[]>()
     : { data: [] as AcademyClass[] };
+  // Monday first, Sunday last, then by start time.
+  const classes = [...(rawClasses ?? [])].sort((a, b) => (a.day_of_week + 6) % 7 - (b.day_of_week + 6) % 7 || a.start_time.localeCompare(b.start_time));
   const classIds = (classes ?? []).map((c) => c.id);
   const { data: enrolments } = classIds.length
     ? await supabase.from("enrolments").select("class_id, status").in("class_id", classIds).neq("status", "withdrawn").returns<Pick<Enrolment, "class_id" | "status">[]>()
@@ -281,7 +284,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         {!c.is_published && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Hidden</span>}
                       </td>
                       <td className="px-5 py-3 text-zinc-300">{classTime(c)}</td>
-                      <td className="px-5 py-3 text-zinc-400">{c.levels?.length ? c.levels.join(", ") : "All"}</td>
+                      <td className="px-5 py-3 text-zinc-400">
+                        <details className="group">
+                          <summary className="cursor-pointer list-none hover:text-white [&::-webkit-details-marker]:hidden">
+                            {c.levels?.length ? c.levels.join(", ") : "All levels"}
+                            <span className="ml-1.5 text-xs text-brand-300 underline underline-offset-2 group-open:hidden">Edit</span>
+                          </summary>
+                          <ActionForm action={setClassLevels} className="mt-2 w-48 space-y-1.5 rounded-lg border border-line bg-ink p-3 text-xs">
+                            <input type="hidden" name="id" value={c.id} />
+                            {playerOptions.level.map((l) => (
+                              <label key={l} className="flex items-center gap-2 text-sm text-zinc-200">
+                                <input type="checkbox" name="levels" value={l} defaultChecked={c.levels?.includes(l)} className="h-4 w-4 accent-[#d92027]" /> {l}
+                              </label>
+                            ))}
+                            <p className="text-zinc-500">None ticked = all levels.</p>
+                            <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
+                              Save levels
+                            </SubmitButton>
+                          </ActionForm>
+                        </details>
+                      </td>
                       <td className="px-5 py-3 text-zinc-300">{c.coach ?? "—"}</td>
                       <td className={`px-5 py-3 text-right tabular-nums ${s.enrolled >= c.capacity ? "font-semibold text-amber-300" : "text-white"}`}>
                         {s.enrolled}/{c.capacity}
