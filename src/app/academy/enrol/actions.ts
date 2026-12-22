@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
 import { openTerms, plans, playerOptions, programs, type Term } from "@/content/enrolment";
+import { getOneOffPrices } from "@/lib/enrolment/prices";
 import { MAX_CHILDREN, ageOn, normaliseSelection, priceChildren, sessionLabel, validateAll, type EnrolmentInput, type Errors } from "@/lib/enrolment/validate";
 import { getFamily } from "@/lib/enrolment/family";
 import { sendEnrolmentReceived } from "@/lib/email";
@@ -116,7 +117,7 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
   const { planId, sessions } = normaliseSelection(v);
   const enrolledThisTerm = v.program === "camp" ? [] : (family.enrolledByTerm[term.name] ?? []);
   const existingSiblings = enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
-  const pricing = priceChildren(v.program, planId, v.children.length, existingSiblings, sessions.length);
+  const pricing = priceChildren(v.program, planId, v.children.length, existingSiblings, sessions.length, await getOneOffPrices());
   if (!pricing) return { ok: false, error: "Please choose a training plan." };
 
   const supabase = await createClient();

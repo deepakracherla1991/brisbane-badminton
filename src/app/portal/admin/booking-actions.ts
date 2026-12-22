@@ -323,3 +323,24 @@ export async function updateChildAdmin(_: FormState, fd: FormData): Promise<Form
   refresh();
   return { success: "Saved." };
 }
+
+// ---------------------------------------------------------------------------
+// Trial lesson and holiday camp prices (migration 0016)
+// ---------------------------------------------------------------------------
+
+export async function saveOneOffPrices(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  // Empty = to be confirmed (parents see TBC).
+  const read = (key: string) => (str(fd, key) === "" ? null : cents(str(fd, key)));
+  const fields = { trial_price_cents: read("trial_price"), camp_week_price_cents: read("camp_week_price"), updated_at: new Date().toISOString() };
+  if (Number.isNaN(fields.trial_price_cents) || Number.isNaN(fields.camp_week_price_cents)) return { error: "Enter prices as numbers, or leave them empty." };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("academy_settings").select("*").eq("id", true).maybeSingle();
+  const { error } = await supabase.from("academy_settings").upsert({ id: true, ...fields });
+  if (error) return { error: /academy_settings/.test(error.message) ? "Run supabase/migrations/0016_trial_camp_prices.sql in Supabase first, then save again." : error.message };
+  await audit(admin.id, "settings.prices", "settings", "academy", before, fields);
+  revalidatePath("/portal/camps");
+  revalidatePath("/academy/enrol");
+  refresh();
+  return { success: "Saved. New trial and camp bookings use these prices." };
+}

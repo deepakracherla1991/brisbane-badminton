@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { formatPrice } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
-import { savePlan } from "../booking-actions";
+import { saveOneOffPrices, savePlan } from "../booking-actions";
 import { PlanPriceFields } from "@/components/portal/PlanPriceFields";
 import { TERM_STATUS_LABELS, classesRule, perClassBreakdown, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
 
@@ -75,6 +75,11 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const term = terms?.find((t) => t.id === termParam) ?? terms?.find((t) => t.status === "open") ?? terms?.[0];
   const { data: plans } = term ? await supabase.from("plans").select("*").eq("term_id", term.id).order("sort_order").returns<Plan[]>() : { data: [] as Plan[] };
   const weeks = term ? termWeeks(term) : 10;
+  const { data: oneOff, error: oneOffError } = await supabase
+    .from("academy_settings")
+    .select("trial_price_cents, camp_week_price_cents")
+    .maybeSingle<{ trial_price_cents: number | null; camp_week_price_cents: number | null }>();
+  const dollars = (c?: number | null) => (c == null ? "" : (c / 100).toString());
 
   return (
     <div className="space-y-8">
@@ -83,6 +88,34 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         <h1 className="text-4xl font-bold">Plans and prices</h1>
         <p className="mt-2 text-zinc-400">Changes apply to new bookings. Existing bookings keep the price they were booked at.</p>
       </div>
+
+      <section className="card p-5">
+        <h2 className="text-xl font-bold">Trial lessons &amp; holiday camps</h2>
+        <p className="mt-1 text-sm text-zinc-400">
+          Prices on the Trials &amp; camps booking page. Leave a price empty to show &ldquo;TBC&rdquo; and confirm the fee with the family.
+        </p>
+        {oneOffError ? (
+          <p role="alert" className="mt-4 rounded-lg border border-brand/40 bg-brand/10 px-3 py-2 text-sm text-red-200">
+            Run <code>supabase/migrations/0016_trial_camp_prices.sql</code> in the Supabase SQL editor to set these prices here.
+          </p>
+        ) : (
+          <ActionForm action={saveOneOffPrices} className="mt-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className={labelClass}>
+                Trial lesson ( session)
+                <input name="trial_price" type="number" min={0} step="0.01" placeholder="TBC" defaultValue={dollars(oneOff?.trial_price_cents)} className={inputClass} />
+              </label>
+              <label className={labelClass}>
+                Holiday camp ( week)
+                <input name="camp_week_price" type="number" min={0} step="0.01" placeholder="TBC" defaultValue={dollars(oneOff?.camp_week_price_cents)} className={inputClass} />
+              </label>
+              <div className="flex items-end">
+                <SubmitButton>Save prices</SubmitButton>
+              </div>
+            </div>
+          </ActionForm>
+        )}
+      </section>
       <div className="flex flex-wrap gap-2">
         {terms?.map((t) => (
           <Link
