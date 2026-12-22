@@ -7,7 +7,7 @@ import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/p
 import { saveOneOffPrices, savePlan } from "../booking-actions";
 import { PlanPriceFields } from "@/components/portal/PlanPriceFields";
 import { getBookingPrograms, programName, type BookingProgram } from "@/lib/booking/programs";
-import { TERM_STATUS_LABELS, classesRule, perClassBreakdown, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { TERM_STATUS_LABELS, classesRule, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
 
 export const metadata: Metadata = { title: "Plans" };
 
@@ -165,7 +165,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                       {!p.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Not offered</span>}
                       {p.is_main && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] text-brand-300">Recommended</span>}
                       <span className="block text-sm text-zinc-400">
-                        {perClassBreakdown(p) ?? `${p.lessons} classes · fixed price`} · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
+                        {p.lessons} classes · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
                         {[p.sibling_discount && "sibling", p.early_bird && "early bird"].filter(Boolean).join(" + ") || "no"} discounts
                       </span>
                     </span>
