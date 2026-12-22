@@ -3,8 +3,21 @@ import { DAY_OPTIONS } from "@/lib/portal/format";
 import { saveClass } from "@/app/portal/admin/actions";
 import { playerOptions } from "@/content/enrolment";
 import type { AcademyClass, Term } from "@/lib/portal/types";
+import type { BookingProgram } from "@/lib/booking/programs";
 
-export function ClassForm({ terms, cls, defaultTermId }: { terms: Term[]; cls?: AcademyClass; defaultTermId?: string }) {
+export function ClassForm({
+  terms,
+  programs,
+  cls,
+  defaultTermId,
+  defaultProgram,
+}: {
+  terms: Term[];
+  programs: BookingProgram[];
+  cls?: AcademyClass;
+  defaultTermId?: string;
+  defaultProgram?: string;
+}) {
   const v = cls;
   return (
     <ActionForm action={saveClass} className="space-y-4">
@@ -23,9 +36,14 @@ export function ClassForm({ terms, cls, defaultTermId }: { terms: Term[]; cls?: 
         </label>
         <label className={labelClass}>
           Program
-          <select name="program" required defaultValue={v?.program === "advanced" ? "advanced" : "kids"} className={inputClass}>
-            <option value="kids">Group training (Starter to Elite plans)</option>
-            <option value="advanced">Advanced Squad plan</option>
+          <select name="program" required defaultValue={v?.program ?? defaultProgram ?? "kids"} className={inputClass}>
+            {programs.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.name}
+                {p.inviteOnly ? " (invite only)" : p.bookable ? "" : " (not bookable)"}
+              </option>
+            ))}
+            {v && !programs.some((p) => p.key === v.program) && <option value={v.program}>{v.program}</option>}
           </select>
         </label>
         <label className={labelClass}>

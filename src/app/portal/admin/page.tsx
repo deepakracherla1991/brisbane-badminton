@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { getBookingPrograms, programName } from "@/lib/booking/programs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -44,8 +46,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { data: rawClasses } = term
     ? await supabase.from("classes").select("*").eq("term_id", term.id).order("day_of_week").order("start_time").returns<AcademyClass[]>()
     : { data: [] as AcademyClass[] };
-  // Monday first, Sunday last, then by start time.
-  const classes = [...(rawClasses ?? [])].sort((a, b) => (a.day_of_week + 6) % 7 - (b.day_of_week + 6) % 7 || a.start_time.localeCompare(b.start_time));
+  // Grouped by program (in Admin → Programs order), then Monday first, Sunday last, then by start time.
+  const programs = await getBookingPrograms(supabase);
+  const programRank = (key: string) => {
+    const i = programs.findIndex((p) => p.key === key);
+    return i < 0 ? programs.length : i;
+  };
+  const classes = [...(rawClasses ?? [])].sort((a, b) => programRank(a.program) - programRank(b.program) || a.program.localeCompare(b.program) || (a.day_of_week + 6) % 7 - (b.day_of_week + 6) % 7 || a.start_time.localeCompare(b.start_time));
   const classIds = (classes ?? []).map((c) => c.id);
   const { data: enrolments } = classIds.length
     ? await supabase.from("enrolments").select("class_id, status").in("class_id", classIds).neq("status", "withdrawn").returns<Pick<Enrolment, "class_id" | "status">[]>()
@@ -270,11 +277,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </thead>
             <tbody className="divide-y divide-line">
               {classes?.length ? (
-                classes.map((c) => {
+                classes.map((c, i) => {
                   const s = stats(c.id);
                   const w = thisWeek(c, s.enrolled);
                   return (
-                    <tr key={c.id} className="hover:bg-white/[0.03]">
+                    <Fragment key={c.id}>
+                    {(i === 0 || classes[i - 1].program !== c.program) && (
+                      <tr className="bg-white/[0.04]">
+                        <td colSpan={8} className="px-5 py-2.5">
+                          <span className="font-display text-sm font-bold uppercase tracking-wider text-white">{programName(programs, c.program)}</span>
+                          <Link href={`/portal/admin/classes/new?term=${term.id}&program=${c.program}`} className="ml-3 text-xs text-brand-300 hover:text-white">
+                            + Add class
+                          </Link>
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="hover:bg-white/[0.03]">
                       <td className="px-5 py-3">
                         <Link href={`/portal/admin/classes/${c.id}`} className="font-medium text-white hover:text-brand-300">
                           {c.name}
@@ -333,6 +351,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         </ActionForm>
                       </td>
                     </tr>
+                    </Fragment>
                   );
                 })
               ) : (

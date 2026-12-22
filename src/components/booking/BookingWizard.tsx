@@ -52,8 +52,11 @@ export function BookingWizard({
   cardEnabled,
   today,
   hasPhone,
+  programs,
 }: {
   term: BookingTerm;
+  /** Bookable programs in display order; plans are grouped under them. */
+  programs: { key: string; name: string }[];
   plans: Plan[];
   classes: WizardClass[];
   family: WizardChild[];
@@ -82,7 +85,11 @@ export function BookingWizard({
 
   const child = children.find((c) => c.id === childId);
   const plan = plans.find((p) => p.id === planId);
-  const visiblePlans = plans.filter((p) => p.program === "kids" || (p.program === "advanced" && child?.invited));
+  // Plans of every bookable program; Advanced Squad only for invited players.
+  const visiblePlans = plans.filter((p) => programs.some((g) => g.key === p.program) && (p.program !== "advanced" || child?.invited));
+  const planGroups = programs
+    .map((g) => ({ ...g, plans: visiblePlans.filter((p) => p.program === g.key) }))
+    .filter((g) => g.plans.length);
   const price = plan && child ? quote(plan, term, child.position, today) : null;
 
   /** Classes this child can book on this plan. */
@@ -317,8 +324,12 @@ export function BookingWizard({
           <div>
             <h2 className="text-2xl font-bold">Choose a plan for {child.name}</h2>
             <p className="mt-1 text-sm text-zinc-400">The plan sets how many classes a week {child.name} can book.</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {visiblePlans.map((p) => {
+            {!planGroups.length && <p className="mt-5 text-sm text-zinc-400">There are no plans to book right now.</p>}
+            {planGroups.map((g) => (
+            <div key={g.key} className="mt-5">
+              {planGroups.length > 1 && <h3 className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-zinc-300">{g.name}</h3>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {g.plans.map((p) => {
                 const q = quote(p, term, child.position, today);
                 const active = p.id === planId;
                 return (
@@ -349,6 +360,8 @@ export function BookingWizard({
                 );
               })}
             </div>
+            </div>
+            ))}
             {!child.invited && plans.some((p) => p.program === "advanced") && (
               <p className="mt-4 text-xs text-zinc-500">The Advanced Squad is invite only. It appears here once a coach has invited {child.name}.</p>
             )}

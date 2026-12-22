@@ -13,6 +13,9 @@ export type AcademyProgram = {
   image_url: string | null;
   sort_order: number;
   active: boolean;
+  /** Migration 0017: has its own plans and classes in the portal. */
+  bookable?: boolean;
+  booking_key?: string | null;
 };
 
 /**

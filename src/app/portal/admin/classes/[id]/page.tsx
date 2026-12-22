@@ -1,3 +1,4 @@
+import { getBookingPrograms } from "@/lib/booking/programs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -185,7 +186,7 @@ export default async function ClassAdminPage({
         <section className="space-y-4">
           <div className="card p-6">
             <h2 className="mb-5 text-xl font-bold">Class details</h2>
-            <ClassForm terms={terms ?? []} cls={cls} />
+            <ClassForm terms={terms ?? []} programs={await getBookingPrograms(supabase)} cls={cls} />
           </div>
           <ActionForm action={deleteClass} confirm="Delete this class? This can't be undone." className="card p-5">
             <input type="hidden" name="id" value={cls.id} />

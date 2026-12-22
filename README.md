@@ -49,6 +49,8 @@ While both video paths are empty, the hero shows the poster photo. The current v
 
 The program cards on `/academy` are managed in the portal under **Admin → Programs**: add a program, upload a photo (JPG, PNG, WebP or AVIF, up to 5 MB), set the button link and display order, hide or delete. Changes show on the website as soon as they are saved. Photos are stored in the public Supabase bucket `program-images`. This needs `supabase/migrations/0013_academy_programs.sql`, which also copies in the six programs from `site.ts`. Until it is run, the website shows the programs in `site.ts`.
 
+**Bookable programs.** Tick **Bookable in the portal** on a program (e.g. Adult Badminton Coaching, Little Smashers) to give it its own plans (Admin → Plans) and classes (Admin → Terms & classes, grouped by program). Terms are shared: dates, early bird, sibling discounts and cancellation notice apply to every program. Parents see each bookable program's plans, under its name, when they book. Junior Academy Training is bookable already; Advanced Squad stays invite only. A program with plans or classes can't be deleted (untick it instead). Needs `supabase/migrations/0017_bookable_programs.sql`.
+
 ## Structure
 
 ```
@@ -101,7 +103,7 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 - **Families**: each child's level, photo / video consent (parents can't change it once answered), Advanced Squad invites and staff notes.
 - **Terms & classes**: the classes table shows who is coming this week (booked, minus children away, plus make-ups) and a **Max kids** box per class.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql`, `0014_late_join_credits.sql`, `0015_plan_price_per_class.sql` and `0016_trial_camp_prices.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql`, `0014_late_join_credits.sql`, `0015_plan_price_per_class.sql`, `0016_trial_camp_prices.sql` and `0017_bookable_programs.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.

@@ -1,3 +1,4 @@
+import { getBookingPrograms } from "@/lib/booking/programs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -35,6 +36,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
     );
   }
 
+  const programs = (await getBookingPrograms(supabase)).filter((p) => p.bookable).map((p) => ({ key: p.key, name: p.name }));
   const [{ data: plans }, { data: classes }, { data: places }, { data: students }] = await Promise.all([
     supabase.from("plans").select("*").eq("term_id", term.id).eq("active", true).order("sort_order").returns<Plan[]>(),
     supabase.from("classes").select("*").eq("term_id", term.id).eq("is_published", true).order("day_of_week").order("start_time").returns<AcademyClass[]>(),
@@ -90,7 +92,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       </div>
       <BookingWizard
         term={term}
-        plans={plans ?? []}
+        programs={programs}
+        plans={(plans ?? []).filter((p) => programs.some((g) => g.key === p.program))}
         classes={wizardClasses}
         family={children}
         initialChildId={children.some((c) => c.id === child) ? child : undefined}

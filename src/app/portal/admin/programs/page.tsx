@@ -46,6 +46,13 @@ function ProgramFields({ program }: { program?: AcademyProgram }) {
       <label className="flex items-center gap-2 text-sm text-zinc-300 sm:col-span-2">
         <input type="checkbox" name="active" defaultChecked={program ? program.active : true} className="h-4 w-4 accent-[#d92027]" /> Show on website
       </label>
+      <label className="flex items-start gap-2 text-sm text-zinc-300 sm:col-span-2">
+        <input type="checkbox" name="bookable" defaultChecked={program?.bookable ?? false} className="mt-0.5 h-4 w-4 accent-[#d92027]" />
+        <span>
+          Bookable in the portal
+          <span className="block text-xs text-zinc-500">Gives this program its own plans (Admin → Plans) and classes (Admin → Terms &amp; classes). Parents see its plans when they book. Term dates and discounts are shared.</span>
+        </span>
+      </label>
     </div>
   );
 }
@@ -99,6 +106,7 @@ export default async function ProgramsPage() {
                 <span className="min-w-0">
                   <span className="font-display text-lg font-bold uppercase text-white">{p.name}</span>
                   {!p.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Hidden</span>}
+                  {p.bookable && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300">Bookable</span>}
                   <span className="block truncate text-sm text-zinc-400">
                     {p.audience ? `${p.audience} · ` : ""}
                     {p.summary}
