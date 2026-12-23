@@ -308,3 +308,31 @@ export async function sendBookingChangeEmail(c: {
   }[c.kind];
   await send(c.to, copy.parent.subject, layout(copy.parent.title, [`Hi ${escape(c.parentName.split(" ")[0] || "there")},`, copy.parent.lead, `Booking reference: ${s(c.reference)}`], { label: "Manage booking", url: `${c.origin}/portal/bookings/${c.bookingId}` }));
 }
+
+/** An admin deleted a booking: tells the parent, with the admin's note. */
+export async function sendBookingDeletedEmail(d: {
+  to: string;
+  parentName: string;
+  childName: string;
+  reference: string;
+  termName: string;
+  planName: string;
+  note: string;
+  origin: string;
+}): Promise<EmailResult> {
+  const s = (v: string) => `<strong>${escape(v)}</strong>`;
+  return send(
+    d.to,
+    `Booking cancelled: ${d.childName} – ${d.termName} (${d.reference})`,
+    layout(
+      "Booking cancelled",
+      [
+        `Hi ${escape(d.parentName.split(" ")[0] || "there")},`,
+        `${s(d.childName)}'s ${s(d.planName)} booking for ${s(d.termName)} (reference ${s(d.reference)}) has been cancelled by the academy team.`,
+        `<strong>Note from the team:</strong><br>${escape(d.note).replace(/\n/g, "<br>")}`,
+        `If you have any questions, reply to this email or contact us.`,
+      ],
+      { label: "Go to your dashboard", url: `${d.origin}/portal` },
+    ),
+  );
+}

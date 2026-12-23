@@ -18,9 +18,9 @@ const FILTERS = [
   { id: "changes", label: "Recent parent changes" },
 ];
 
-export default async function AdminBookingsPage({ searchParams }: { searchParams: Promise<{ term?: string; show?: string; q?: string }> }) {
+export default async function AdminBookingsPage({ searchParams }: { searchParams: Promise<{ term?: string; show?: string; q?: string; deleted?: string; email?: string; to?: string; reason?: string }> }) {
   await requireAdmin();
-  const { term: termParam, show = "review", q = "" } = await searchParams;
+  const { term: termParam, show = "review", q = "", deleted, email, to, reason } = await searchParams;
   const supabase = await createClient();
   const { data: terms } = await supabase.from("terms").select("id, name, status").neq("status", "archived").order("starts_on").returns<Pick<BookingTerm, "id" | "name" | "status">[]>();
   const term = terms?.find((t) => t.id === termParam) ?? terms?.find((t) => t.status === "open") ?? terms?.[0];
@@ -55,6 +55,15 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
         <p className="eyebrow mb-2">Admin</p>
         <h1 className="text-4xl font-bold">Bookings</h1>
       </div>
+      {deleted && (
+        <p
+          role="status"
+          className={`rounded-lg border px-3 py-2 text-sm ${email === "sent" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-amber-400/40 bg-amber-400/10 text-amber-200"}`}
+        >
+          Booking {deleted} deleted.{" "}
+          {email === "sent" ? `The parent was emailed your note${to ? ` at ${to}` : ""}.` : `The email to the parent was NOT sent${reason ? `: ${reason}` : ""}. Let them know another way.`}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {terms?.map((t) => (
           <Link key={t.id} href={href({ term: t.id })} className={`rounded-full border px-4 py-1.5 text-sm ${t.id === term?.id ? "border-brand bg-brand/15 text-white" : "border-line text-zinc-300 hover:text-white"}`}>
