@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { getBookingPrograms, programName } from "@/lib/booking/programs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -6,7 +8,8 @@ import { requireAdmin } from "@/lib/portal/auth";
 import { classTime, termDates } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { DateInput } from "@/components/portal/DateInput";
-import { createTerm, setClassCapacity } from "./actions";
+import { createTerm, setClassCapacity, setClassLevels } from "./actions";
+import { playerOptions } from "@/content/enrolment";
 import { duplicateTerm, saveTermSettings, setTermStatus } from "./booking-actions";
 import { TERM_STATUS_LABELS, addDays, brisbaneToday, shortDate, type BookingTerm, type TermStatus } from "@/lib/booking/types";
 import type { AcademyClass, Enrolment } from "@/lib/portal/types";
@@ -40,9 +43,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const terms = (allTerms ?? []).filter((t) => archived || t.status !== "archived" || t.id === termParam);
   const term = allTerms?.find((t) => t.id === termParam) ?? allTerms?.find((t) => t.status === "open") ?? terms[0];
 
-  const { data: classes } = term
+  const { data: rawClasses } = term
     ? await supabase.from("classes").select("*").eq("term_id", term.id).order("day_of_week").order("start_time").returns<AcademyClass[]>()
     : { data: [] as AcademyClass[] };
+  // Grouped by program (in Admin → Programs order), then Monday first, Sunday last, then by start time.
+  const programs = await getBookingPrograms(supabase);
+  const programRank = (key: string) => {
+    const i = programs.findIndex((p) => p.key === key);
+    return i < 0 ? programs.length : i;
+  };
+  const classes = [...(rawClasses ?? [])].sort((a, b) => programRank(a.program) - programRank(b.program) || a.program.localeCompare(b.program) || (a.day_of_week + 6) % 7 - (b.day_of_week + 6) % 7 || a.start_time.localeCompare(b.start_time));
   const classIds = (classes ?? []).map((c) => c.id);
   const { data: enrolments } = classIds.length
     ? await supabase.from("enrolments").select("class_id, status").in("class_id", classIds).neq("status", "withdrawn").returns<Pick<Enrolment, "class_id" | "status">[]>()
@@ -267,11 +277,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </thead>
             <tbody className="divide-y divide-line">
               {classes?.length ? (
-                classes.map((c) => {
+                classes.map((c, i) => {
                   const s = stats(c.id);
                   const w = thisWeek(c, s.enrolled);
                   return (
-                    <tr key={c.id} className="hover:bg-white/[0.03]">
+                    <Fragment key={c.id}>
+                    {(i === 0 || classes[i - 1].program !== c.program) && (
+                      <tr className="bg-white/[0.04]">
+                        <td colSpan={8} className="px-5 py-2.5">
+                          <span className="font-display text-sm font-bold uppercase tracking-wider text-white">{programName(programs, c.program)}</span>
+                          <Link href={`/portal/admin/classes/new?term=${term.id}&program=${c.program}`} className="ml-3 text-xs text-brand-300 hover:text-white">
+                            + Add class
+                          </Link>
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="hover:bg-white/[0.03]">
                       <td className="px-5 py-3">
                         <Link href={`/portal/admin/classes/${c.id}`} className="font-medium text-white hover:text-brand-300">
                           {c.name}
@@ -281,7 +302,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         {!c.is_published && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Hidden</span>}
                       </td>
                       <td className="px-5 py-3 text-zinc-300">{classTime(c)}</td>
-                      <td className="px-5 py-3 text-zinc-400">{c.levels?.length ? c.levels.join(", ") : "All"}</td>
+                      <td className="px-5 py-3 text-zinc-400">
+                        <details className="group">
+                          <summary className="cursor-pointer list-none hover:text-white [&::-webkit-details-marker]:hidden">
+                            {c.levels?.length ? c.levels.join(", ") : "All levels"}
+                            <span className="ml-1.5 text-xs text-brand-300 underline underline-offset-2 group-open:hidden">Edit</span>
+                          </summary>
+                          <ActionForm action={setClassLevels} className="mt-2 w-48 space-y-1.5 rounded-lg border border-line bg-ink p-3 text-xs">
+                            <input type="hidden" name="id" value={c.id} />
+                            {playerOptions.level.map((l) => (
+                              <label key={l} className="flex items-center gap-2 text-sm text-zinc-200">
+                                <input type="checkbox" name="levels" value={l} defaultChecked={c.levels?.includes(l)} className="h-4 w-4 accent-[#d92027]" /> {l}
+                              </label>
+                            ))}
+                            <p className="text-zinc-500">None ticked = all levels.</p>
+                            <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
+                              Save levels
+                            </SubmitButton>
+                          </ActionForm>
+                        </details>
+                      </td>
                       <td className="px-5 py-3 text-zinc-300">{c.coach ?? "—"}</td>
                       <td className={`px-5 py-3 text-right tabular-nums ${s.enrolled >= c.capacity ? "font-semibold text-amber-300" : "text-white"}`}>
                         {s.enrolled}/{c.capacity}
@@ -311,6 +351,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         </ActionForm>
                       </td>
                     </tr>
+                    </Fragment>
                   );
                 })
               ) : (

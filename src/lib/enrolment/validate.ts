@@ -10,6 +10,7 @@ import {
   uploadLimits,
   terms,
   type PaymentMethodId,
+  type OneOffPrices,
   type ProgramId,
 } from "@/content/enrolment";
 
@@ -155,11 +156,11 @@ export function normaliseSelection(v: Pick<EnrolmentInput, "program" | "planId" 
  * Price for each child. `existingSiblings` is how many of the family's children are already
  * enrolled this term, so the family discount continues from there (2nd child, 3rd child…).
  */
-export function priceChildren(program: ProgramId | "", planId: string | null, count: number, existingSiblings: number, campWeeks = 0) {
+export function priceChildren(program: ProgramId | "", planId: string | null, count: number, existingSiblings: number, campWeeks = 0, prices?: OneOffPrices) {
   if (!program) return null;
   const rows = Array.from({ length: count }, (_, i) => {
     const siblingOrder = Math.min(3, existingSiblings + i + 1);
-    const p = priceFor(program, planId, siblingOrder, campWeeks);
+    const p = priceFor(program, planId, siblingOrder, campWeeks, prices);
     return p ? { siblingOrder, base: p.base, discount: p.discount, total: p.total } : null;
   });
   if (rows.some((r) => !r)) return null;

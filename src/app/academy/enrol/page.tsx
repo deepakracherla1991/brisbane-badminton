@@ -1,10 +1,11 @@
+import { getOneOffPrices } from "@/lib/enrolment/prices";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, Lock, MapPin, Mail, Phone } from "lucide-react";
 import { PageHero } from "@/components/ui";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/portal/auth";
-import { advancedSession, campPricePerWeekCents, enrolmentTerm, familyDiscountNote, kidsSessions, openTerms, plans, programStructure, terms } from "@/content/enrolment";
+import { advancedSession, enrolmentTerm, familyDiscountNote, kidsSessions, openTerms, plans, programStructure, terms } from "@/content/enrolment";
 import { site } from "@/content/site";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ const byDay = kidsSessions.reduce<Record<string, string[]>>((acc, s) => {
 }, {});
 
 export default async function EnrolPage() {
+  const { campWeekCents } = await getOneOffPrices();
   const profile = isSupabaseConfigured ? await getCurrentProfile().catch(() => null) : null;
   const member = profile
     ? { name: profile.full_name, email: profile.email, phone: profile.phone ?? "", emergency: profile.emergency_contact ?? "", suburb: profile.suburb ?? "" }
@@ -106,7 +108,7 @@ export default async function EnrolPage() {
             <div id="camps" className="card scroll-mt-24 p-6">
               <h2 className="text-xl font-bold">School holiday camps 2027–28</h2>
               <p className="mt-1 text-sm text-zinc-400">
-                {campPricePerWeekCents != null ? `$${campPricePerWeekCents / 100} per week. ` : ""}Book camps in the member portal under Trials &amp; camps.
+                {campWeekCents != null ? `$${campWeekCents / 100} per week. ` : ""}Book camps in the member portal under Trials &amp; camps.
               </p>
               <ul className="mt-3 space-y-3 text-sm">
                 {terms

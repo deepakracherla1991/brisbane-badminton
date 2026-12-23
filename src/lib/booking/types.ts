@@ -18,7 +18,8 @@ export type BookingTerm = {
 export type Plan = {
   id: string;
   term_id: string;
-  program: "kids" | "advanced";
+  /** Program key (see src/lib/booking/programs.ts): "kids", "advanced" or a bookable program. */
+  program: string;
   name: string;
   description: string | null;
   price_cents: number;

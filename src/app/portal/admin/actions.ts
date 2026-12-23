@@ -159,3 +159,15 @@ export async function setClassCapacity(_: FormState, fd: FormData): Promise<Form
   refresh();
   return { success: placed ? `Saved. ${placed} placed from the waiting list.` : "Saved." };
 }
+
+/** Sets which player levels can book a class (none ticked = all levels). */
+export async function setClassLevels(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = str(fd, "id");
+  const levels = fd.getAll("levels").map(String).filter((l) => playerOptions.level.includes(l));
+  const supabase = await createClient();
+  const { error } = await supabase.from("classes").update({ levels }).eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { success: levels.length ? `Saved: ${levels.join(", ")}.` : "Saved: all levels." };
+}

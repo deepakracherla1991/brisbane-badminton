@@ -1,5 +1,6 @@
 "use server";
 
+import { getBookingPrograms } from "@/lib/booking/programs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -132,7 +133,7 @@ function planFields(fd: FormData) {
   // Per class: the term price is the price per class × classes in the term (the database recalculates it too).
   const perClass = str(fd, "pricing") === "per_class" ? cents(str(fd, "price_per_class")) : null;
   return {
-    program: str(fd, "program") === "advanced" ? "advanced" : "kids",
+    program: str(fd, "program") || "kids",
     name: str(fd, "name").slice(0, 80),
     description: str(fd, "description").slice(0, 300) || null,
     price_per_class_cents: perClass,
@@ -173,6 +174,11 @@ export async function savePlan(_: FormState, fd: FormData): Promise<FormState> {
   const invalid = validatePlan(fields);
   if (invalid) return { error: invalid };
   const supabase = await createClient();
+  const programs = await getBookingPrograms(supabase);
+  if (!programs.some((p) => p.key === fields.program)) {
+    const { data: current } = id ? await supabase.from("plans").select("program").eq("id", id).maybeSingle<{ program: string }>() : { data: null };
+    if (current?.program !== fields.program) return { error: "Choose a program. To add one, tick \"Bookable in the portal\" on it in Admin → Programs." };
+  }
   if (!id) {
     const termId = str(fd, "term_id");
     const { data, error } = await supabase.from("plans").insert({ ...fields, term_id: termId }).select("id").single<{ id: string }>();
@@ -322,4 +328,25 @@ export async function updateChildAdmin(_: FormState, fd: FormData): Promise<Form
     await audit(admin.id, "child.update", "student", id, { ...before, squad_invite: !!invite }, { level, photo_consent: consent, squad_invite: invited });
   refresh();
   return { success: "Saved." };
+}
+
+// ---------------------------------------------------------------------------
+// Trial lesson and holiday camp prices (migration 0016)
+// ---------------------------------------------------------------------------
+
+export async function saveOneOffPrices(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  // Empty = to be confirmed (parents see TBC).
+  const read = (key: string) => (str(fd, key) === "" ? null : cents(str(fd, key)));
+  const fields = { trial_price_cents: read("trial_price"), camp_week_price_cents: read("camp_week_price"), updated_at: new Date().toISOString() };
+  if (Number.isNaN(fields.trial_price_cents) || Number.isNaN(fields.camp_week_price_cents)) return { error: "Enter prices as numbers, or leave them empty." };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("academy_settings").select("*").eq("id", true).maybeSingle();
+  const { error } = await supabase.from("academy_settings").upsert({ id: true, ...fields });
+  if (error) return { error: /academy_settings/.test(error.message) ? "Run supabase/migrations/0016_trial_camp_prices.sql in Supabase first, then save again." : error.message };
+  await audit(admin.id, "settings.prices", "settings", "academy", before, fields);
+  revalidatePath("/portal/camps");
+  revalidatePath("/academy/enrol");
+  refresh();
+  return { success: "Saved. New trial and camp bookings use these prices." };
 }

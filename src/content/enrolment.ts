@@ -88,7 +88,7 @@ export const enrolmentTerm: Term = openTerms[0] ?? terms[terms.length - 1];
 /** The term after `term`, for double-term plans. */
 export const nextTerm = (term: Term) => terms[terms.findIndex((t) => t.id === term.id) + 1];
 
-/** TODO: set the holiday camp fee per week. While null, the form says the fee will be confirmed by the team. */
+/** Fallback holiday camp fee per week, used until migration 0016 is run. Admins set the real one in the portal (Admin → Plans). */
 export const campPricePerWeekCents: number | null = null;
 
 export const programStructure = [
@@ -172,8 +172,12 @@ export function maxPerWeek(planId: string) {
   return Math.max(...plans.filter((p) => p.family === current.family).map((p) => p.perWeek ?? 0));
 }
 
-/** TODO: set the trial lesson fee. While null, the form says the fee will be confirmed by the team. */
+/** Fallback trial lesson fee, used until migration 0016 is run. Admins set the real one in the portal (Admin → Plans). */
 export const trialPriceCents: number | null = null;
+
+/** Trial lesson and holiday camp prices. Null = to be confirmed by the team (shown as TBC). */
+export type OneOffPrices = { trialCents: number | null; campWeekCents: number | null };
+export const defaultOneOffPrices: OneOffPrices = { trialCents: trialPriceCents, campWeekCents: campPricePerWeekCents };
 
 export const siblingOptions = [
   { value: 1, label: "First child (full price)", discountCents: 0 },
@@ -231,10 +235,10 @@ export const uploadLimits = {
 };
 
 /** Price for a selection, in cents. `null` total means the fee is confirmed later (trial lessons, camps without a set fee). */
-export function priceFor(program: ProgramId, planId: string | null, siblingOrder: number, campWeeks = 0) {
-  if (program === "trial") return { base: trialPriceCents, discount: 0, total: trialPriceCents };
+export function priceFor(program: ProgramId, planId: string | null, siblingOrder: number, campWeeks = 0, prices: OneOffPrices = defaultOneOffPrices) {
+  if (program === "trial") return { base: prices.trialCents, discount: 0, total: prices.trialCents };
   if (program === "camp") {
-    const total = campPricePerWeekCents == null ? null : campPricePerWeekCents * Math.max(1, campWeeks);
+    const total = prices.campWeekCents == null ? null : prices.campWeekCents * Math.max(1, campWeeks);
     return { base: total, discount: 0, total };
   }
   const plan = plans.find((p) => p.id === planId && p.programs.includes(program));

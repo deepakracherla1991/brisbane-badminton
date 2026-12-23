@@ -41,6 +41,7 @@ export async function saveProgram(_: FormState, fd: FormData): Promise<FormState
   const imageUrl = str(fd, "image_url") || null;
   const sortOrder = Number.parseInt(str(fd, "sort_order") || "100", 10);
   const active = fd.get("active") === "on";
+  const bookable = fd.get("bookable") === "on";
 
   if (!name) return { error: "Enter the program name." };
   if (name.length > 80) return { error: "Keep the name under 80 characters." };
@@ -51,7 +52,8 @@ export async function saveProgram(_: FormState, fd: FormData): Promise<FormState
   if (imageUrl && !imageUrl.startsWith("/") && !imageUrl.startsWith("https://")) return { error: "That image link isn't valid. Upload the photo again." };
   if (!Number.isFinite(sortOrder)) return { error: "Display order must be a number." };
 
-  const fields = { name, audience, summary, href, image_url: imageUrl, sort_order: sortOrder, active, updated_at: new Date().toISOString() };
+  const fields = { name, audience, summary, href, image_url: imageUrl, sort_order: sortOrder, active, bookable, updated_at: new Date().toISOString() };
+  const missing0017 = (m: string) => /bookable|booking_key/.test(m) ? "Run supabase/migrations/0017_bookable_programs.sql in Supabase first, then save again." : m;
   const supabase = await createClient();
 
   if (!id) {
@@ -60,15 +62,17 @@ export async function saveProgram(_: FormState, fd: FormData): Promise<FormState
     const used = new Set((taken ?? []).map((r: { slug: string }) => r.slug));
     let slug = base;
     for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
-    const { error } = await supabase.from("academy_programs").insert({ ...fields, slug });
-    if (error) return { error: error.message.includes("academy_programs") ? "Run migration 0013 in Supabase first (see README)." : error.message };
+    const { error } = await supabase.from("academy_programs").insert({ ...fields, slug, booking_key: bookable ? (slug === "advanced" ? "advanced-program" : slug) : null });
+    if (error) return { error: error.message.includes("academy_programs") ? "Run migration 0013 in Supabase first (see README)." : missing0017(error.message) };
     refresh();
     return { success: `${name} added. It now shows on the Academy page${active ? "" : " once you tick \"Show on website\""}.` };
   }
 
-  const { data: before } = await supabase.from("academy_programs").select("image_url").eq("id", id).single<{ image_url: string | null }>();
-  const { error } = await supabase.from("academy_programs").update(fields).eq("id", id);
-  if (error) return { error: error.message };
+  const { data: before } = await supabase.from("academy_programs").select("image_url, slug, booking_key").eq("id", id).single<{ image_url: string | null; slug: string; booking_key: string | null }>();
+  // The booking key is set the first time a program is made bookable and never changes, so bookings keep their program.
+  const bookingKey = before?.booking_key ?? (bookable && before ? (before.slug === "advanced" ? "advanced-program" : before.slug) : null);
+  const { error } = await supabase.from("academy_programs").update(bookable || before?.booking_key ? { ...fields, booking_key: bookingKey } : fields).eq("id", id);
+  if (error) return { error: missing0017(error.message) };
   // Tidy up a replaced photo we uploaded earlier.
   const old = ownImagePath(before?.image_url);
   if (old && before?.image_url !== imageUrl) await supabase.storage.from(PROGRAM_IMAGE_BUCKET).remove([old]);
@@ -80,8 +84,16 @@ export async function deleteProgram(_: FormState, fd: FormData): Promise<FormSta
   await requireAdmin();
   const id = str(fd, "id");
   const supabase = await createClient();
-  const { data: row } = await supabase.from("academy_programs").select("name, image_url").eq("id", id).single<{ name: string; image_url: string | null }>();
+  const { data: row } = await supabase.from("academy_programs").select("name, image_url, booking_key").eq("id", id).single<{ name: string; image_url: string | null; booking_key?: string | null }>();
   if (!row) return { error: "Program not found." };
+  if (row.booking_key) {
+    const [{ count: plans }, { count: classes }] = await Promise.all([
+      supabase.from("plans").select("id", { count: "exact", head: true }).eq("program", row.booking_key),
+      supabase.from("classes").select("id", { count: "exact", head: true }).eq("program", row.booking_key),
+    ]);
+    if ((plans ?? 0) + (classes ?? 0) > 0)
+      return { error: `${row.name} has plans or classes, so it can't be deleted. Untick "Show on website" and "Bookable in the portal" instead.` };
+  }
   const { error } = await supabase.from("academy_programs").delete().eq("id", id);
   if (error) return { error: error.message };
   const img = ownImagePath(row.image_url);

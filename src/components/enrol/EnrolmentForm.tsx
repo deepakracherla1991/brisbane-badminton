@@ -7,7 +7,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, FileText, Loader2, Lock, Plus,
 import {
   advancedSession,
   bankDetails,
-  campPricePerWeekCents,
+  defaultOneOffPrices,
   enrolmentTerm,
   familyDiscountNote,
   importantNotes,
@@ -22,6 +22,7 @@ import {
   programs,
   termById,
   uploadLimits,
+  type OneOffPrices,
   type ProgramId,
 } from "@/content/enrolment";
 import {
@@ -103,6 +104,7 @@ export function EnrolmentForm({
   enrolledByTerm,
   cardEnabled = false,
   allowedPrograms,
+  prices = defaultOneOffPrices,
 }: {
   member: MemberDetails;
   students: Student[];
@@ -111,6 +113,8 @@ export function EnrolmentForm({
   cardEnabled?: boolean;
   /** Limit the programs offered (term classes are booked in the member portal). */
   allowedPrograms?: ProgramId[];
+  /** Trial lesson and holiday camp prices set by admins. */
+  prices?: OneOffPrices;
 }) {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>(initialStudents);
@@ -210,8 +214,8 @@ export function EnrolmentForm({
     v.program === "camp" || !v.children.length ? 0 : enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
   const campWeeks = v.program === "camp" ? sessions.length : 0;
   const pricing = useMemo(
-    () => priceChildren(v.program, planId, Math.max(1, v.children.length), existingSiblings, campWeeks),
-    [v.program, planId, v.children.length, existingSiblings, campWeeks],
+    () => priceChildren(v.program, planId, Math.max(1, v.children.length), existingSiblings, campWeeks, prices),
+    [v.program, planId, v.children.length, existingSiblings, campWeeks, prices],
   );
   const plan = plans.find((p) => p.id === planId);
   const total = v.children.length ? pricing?.total : pricing?.rows[0]?.total;
@@ -450,7 +454,7 @@ export function EnrolmentForm({
                   </legend>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     School holidays after {term.name}. Tick every week you&apos;d like.{" "}
-                    {campPricePerWeekCents != null ? `${money(campPricePerWeekCents)} per week.` : "Our team will confirm the price and daily times."}
+                    {prices.campWeekCents != null ? `${money(prices.campWeekCents)} per week.` : "Our team will confirm the price and daily times."}
                   </p>
                   {term.camps.length ? (
                     <div className="mt-3 grid gap-2 sm:grid-cols-2">

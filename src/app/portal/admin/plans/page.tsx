@@ -4,13 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { formatPrice } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
-import { savePlan } from "../booking-actions";
+import { saveOneOffPrices, savePlan } from "../booking-actions";
 import { PlanPriceFields } from "@/components/portal/PlanPriceFields";
-import { TERM_STATUS_LABELS, classesRule, perClassBreakdown, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { getBookingPrograms, programName, type BookingProgram } from "@/lib/booking/programs";
+import { TERM_STATUS_LABELS, classesRule, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
 
 export const metadata: Metadata = { title: "Plans" };
 
-function PlanFields({ plan, weeks }: { plan?: Plan; weeks: number }) {
+function PlanFields({ plan, weeks, programs, defaultProgram }: { plan?: Plan; weeks: number; programs: BookingProgram[]; defaultProgram?: string }) {
   const check = (name: keyof Plan, label: string, def: boolean) => (
     <label className="flex items-center gap-2 text-sm text-zinc-300">
       <input type="checkbox" name={name} defaultChecked={plan ? Boolean(plan[name]) : def} className="h-4 w-4 accent-[#d92027]" /> {label}
@@ -48,9 +49,14 @@ function PlanFields({ plan, weeks }: { plan?: Plan; weeks: number }) {
       </label>
       <label className={labelClass}>
         Program
-        <select name="program" defaultValue={plan?.program ?? "kids"} className={inputClass}>
-          <option value="kids">Group training</option>
-          <option value="advanced">Advanced Squad (invite only)</option>
+        <select name="program" defaultValue={plan?.program ?? defaultProgram ?? "kids"} className={inputClass}>
+          {programs.map((p) => (
+            <option key={p.key} value={p.key}>
+              {p.name}
+              {p.inviteOnly ? " (invite only)" : p.bookable ? "" : " (not bookable)"}
+            </option>
+          ))}
+          {plan && !programs.some((p) => p.key === plan.program) && <option value={plan.program}>{plan.program}</option>}
         </select>
       </label>
       <label className={labelClass}>
@@ -74,15 +80,59 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const { data: terms } = await supabase.from("terms").select("*").neq("status", "archived").order("starts_on").returns<BookingTerm[]>();
   const term = terms?.find((t) => t.id === termParam) ?? terms?.find((t) => t.status === "open") ?? terms?.[0];
   const { data: plans } = term ? await supabase.from("plans").select("*").eq("term_id", term.id).order("sort_order").returns<Plan[]>() : { data: [] as Plan[] };
+  const programs = await getBookingPrograms(supabase);
+  const keys = [...programs.map((p) => p.key), ...(plans ?? []).map((p) => p.program).filter((k) => !programs.some((p) => p.key === k))];
+  const groups = [...new Set(keys)]
+    .map((key) => ({ key, name: programName(programs, key), bookable: programs.find((p) => p.key === key)?.bookable ?? false, plans: (plans ?? []).filter((p) => p.program === key) }))
+    .filter((g) => g.plans.length || g.bookable);
   const weeks = term ? termWeeks(term) : 10;
+  const { data: oneOff, error: oneOffError } = await supabase
+    .from("academy_settings")
+    .select("trial_price_cents, camp_week_price_cents")
+    .maybeSingle<{ trial_price_cents: number | null; camp_week_price_cents: number | null }>();
+  const dollars = (c?: number | null) => (c == null ? "" : (c / 100).toString());
 
   return (
     <div className="space-y-8">
       <div>
         <p className="eyebrow mb-2">Admin</p>
         <h1 className="text-4xl font-bold">Plans and prices</h1>
-        <p className="mt-2 text-zinc-400">Changes apply to new bookings. Existing bookings keep the price they were booked at.</p>
+        <p className="mt-2 text-zinc-400">
+          Changes apply to new bookings. Existing bookings keep the price they were booked at. To add a program (e.g. Adults, Little Smashers), tick         <p className="mt-2 text-zinc-400">Changes apply to new bookings. Existing bookings keep the price they were booked at.</p>ldquo;Bookable in the portal        <p className="mt-2 text-zinc-400">Changes apply to new bookings. Existing bookings keep the price they were booked at.</p>rdquo; on it in{" "}
+          <Link href="/portal/admin/programs" className="text-brand-300 hover:text-white">
+            Programs
+          </Link>
+          .
+        </p>
       </div>
+
+      <section className="card p-5">
+        <h2 className="text-xl font-bold">Trial lessons &amp; holiday camps</h2>
+        <p className="mt-1 text-sm text-zinc-400">
+          Prices on the Trials &amp; camps booking page. Leave a price empty to show &ldquo;TBC&rdquo; and confirm the fee with the family.
+        </p>
+        {oneOffError ? (
+          <p role="alert" className="mt-4 rounded-lg border border-brand/40 bg-brand/10 px-3 py-2 text-sm text-red-200">
+            Run <code>supabase/migrations/0016_trial_camp_prices.sql</code> in the Supabase SQL editor to set these prices here.
+          </p>
+        ) : (
+          <ActionForm action={saveOneOffPrices} className="mt-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className={labelClass}>
+                Trial lesson ( session)
+                <input name="trial_price" type="number" min={0} step="0.01" placeholder="TBC" defaultValue={dollars(oneOff?.trial_price_cents)} className={inputClass} />
+              </label>
+              <label className={labelClass}>
+                Holiday camp ( week)
+                <input name="camp_week_price" type="number" min={0} step="0.01" placeholder="TBC" defaultValue={dollars(oneOff?.camp_week_price_cents)} className={inputClass} />
+              </label>
+              <div className="flex items-end">
+                <SubmitButton>Save prices</SubmitButton>
+              </div>
+            </div>
+          </ActionForm>
+        )}
+      </section>
       <div className="flex flex-wrap gap-2">
         {terms?.map((t) => (
           <Link
@@ -98,8 +148,15 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
 
       {term && (
         <>
+          {groups.map((g) => (
+            <div key={g.key} className="space-y-3">
+              <h2 className="text-xl font-bold">
+                {g.name}
+                {!g.bookable && <span className="ml-2 align-middle rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-normal text-zinc-400">Not bookable</span>}
+              </h2>
+              {!g.plans.length && <p className="text-sm text-zinc-500">No plans yet. Add one below and choose {g.name} as the program.</p>}
           <ul className="space-y-3">
-            {plans?.map((p) => (
+            {g.plans.map((p) => (
               <li key={p.id} className={`card ${p.active ? "" : "opacity-70"}`}>
                 <details>
                   <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-5 [&::-webkit-details-marker]:hidden">
@@ -108,7 +165,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                       {!p.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Not offered</span>}
                       {p.is_main && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] text-brand-300">Recommended</span>}
                       <span className="block text-sm text-zinc-400">
-                        {perClassBreakdown(p) ?? `${p.lessons} classes · fixed price`} · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
+                        {p.lessons} classes · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
                         {[p.sibling_discount && "sibling", p.early_bird && "early bird"].filter(Boolean).join(" + ") || "no"} discounts
                       </span>
                     </span>
@@ -117,7 +174,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                   <div className="border-t border-line p-5">
                     <ActionForm action={savePlan}>
                       <input type="hidden" name="id" value={p.id} />
-                      <PlanFields plan={p} weeks={weeks} />
+                      <PlanFields plan={p} weeks={weeks} programs={programs} />
                       <div className="mt-4">
                         <SubmitButton>Save plan</SubmitButton>
                       </div>
@@ -127,12 +184,14 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
               </li>
             ))}
           </ul>
+            </div>
+          ))}
 
           <section className="card p-5">
             <h2 className="text-xl font-bold">Add a plan to {term.name}</h2>
             <ActionForm action={savePlan} resetOnSuccess className="mt-4">
               <input type="hidden" name="term_id" value={term.id} />
-              <PlanFields weeks={weeks} />
+              <PlanFields weeks={weeks} programs={programs} />
               <div className="mt-4">
                 <SubmitButton>Add plan</SubmitButton>
               </div>
