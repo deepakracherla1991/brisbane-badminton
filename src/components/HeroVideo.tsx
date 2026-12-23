@@ -5,8 +5,8 @@ import { site } from "@/content/site";
  * everything else the landscape file. Hidden for visitors who prefer reduced motion (the poster photo
  * underneath shows instead). Renders nothing until a video path is set in site.heroMedia.
  */
-export function HeroVideo() {
-  const { videoDesktop, videoMobile, poster } = site.heroMedia;
+export function HeroVideo({ poster = site.heroMedia.poster }: { poster?: string }) {
+  const { videoDesktop, videoMobile } = site.heroMedia;
   if (!videoDesktop && !videoMobile) return null;
   return (
     <video

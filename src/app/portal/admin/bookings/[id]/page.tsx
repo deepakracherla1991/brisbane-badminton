@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { classTime, formatPrice, formatTime } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
-import { updateBooking } from "../../booking-actions";
+import { deleteBooking, updateBooking } from "../../booking-actions";
 import { ApprovePayment } from "@/components/portal/ApprovePayment";
 import { BOOKING_PAYMENT_LABELS, BOOKING_STATUS_LABELS, bookingStatusClass, paymentClass, shortDate, type Booking } from "@/lib/booking/types";
 import type { AcademyClass } from "@/lib/portal/types";
@@ -117,6 +117,33 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
           <Action id={b.id} action="note" label={`Save note to ${b.students.full_name}'s profile`} note="Staff note (only staff can see it)" />
         </section>
       )}
+
+      <details className="card p-5 text-sm">
+        <summary className="cursor-pointer font-semibold text-brand-300 hover:text-white">Delete booking</summary>
+        <ActionForm
+          action={deleteBooking}
+          confirm={`Delete booking ${b.reference} for ${b.students.full_name}? This can't be undone. ${b.profiles.full_name} will be emailed your note.`}
+          className="mt-3 space-y-3"
+        >
+          <input type="hidden" name="id" value={b.id} />
+          <p className="text-zinc-400">
+            Removes this booking, its classes, make-ups and class credits. Any freed places go to the waiting list. {b.profiles.full_name} ({b.profiles.email}) is emailed
+            your note.
+          </p>
+          {b.paid_cents > 0 && (
+            <p className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-amber-200">
+              {formatPrice(b.paid_cents)} has been paid on this booking. Say in the note whether it will be refunded or kept as credit.
+            </p>
+          )}
+          <label className={labelClass}>
+            Note to the parent (included in the email)
+            <textarea name="note" required minLength={3} maxLength={1000} rows={3} placeholder="e.g. Cancelled as requested. Your refund of $200 will be processed within 5 business days." className={inputClass} />
+          </label>
+          <SubmitButton variant="danger" pendingText="Deleting…">
+            Delete booking and email parent
+          </SubmitButton>
+        </ActionForm>
+      </details>
 
       {(notes ?? []).length > 0 && (
         <section className="card p-5 text-sm">

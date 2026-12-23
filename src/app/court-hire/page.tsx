@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import { ButtonLink, CheckList, CtaBand, PageHero, SectionHeading, TodoNote } from "@/components/ui";
 import { site } from "@/content/site";
@@ -14,14 +15,15 @@ const uses = [
   { title: "Tournaments", body: "Nine courts for club competitions and community events." },
 ];
 
-export default function CourtHirePage() {
+export default async function CourtHirePage() {
+  const img = await getSiteImages();
   return (
     <>
       <PageHero
         eyebrow="Court hire"
         title="Play more, pay less"
         intro="Nine BWF-standard courts, Queensland's highest ceilings, open seven days a week. Off-peak court hire starts from $15 an hour."
-        image="/images/gallery/courts1.jpg"
+        image={img("court-hire.hero")}
       >
         <ButtonLink href={site.links.bookCourt}>Book now</ButtonLink>
       </PageHero>

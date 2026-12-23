@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Clock, ExternalLink, Mail, MapPin, Phone } from "lucide-react";
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
   description: "Contact Brisbane Badminton at 39 Quilton Pl, Crestmead QLD. Phone, email, opening hours, directions and FAQs.",
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const img = await getSiteImages();
   const { contact } = site;
   const whatsappUrl = `https://wa.me/${contact.whatsapp.replace("+", "")}`;
 
@@ -21,7 +23,7 @@ export default function ContactPage() {
         eyebrow="Contact"
         title="Get in touch"
         intro="Questions about bookings, coaching, the club or events? We're here to help."
-        image="/images/gallery/location-building.jpg"
+        image={img("contact.hero")}
       />
 
       {/* Location: venue details + map */}
@@ -30,7 +32,7 @@ export default function ContactPage() {
           <article className="card overflow-hidden border-l-4 border-l-brand">
             <div className="relative aspect-[2/1]">
               <Image
-                src="/images/gallery/building.jpg"
+                src={img("contact.building")}
                 alt="Brisbane Badminton entrance at 39 Quilton Place, Crestmead"
                 fill
                 sizes="(min-width: 1024px) 50vw, 100vw"

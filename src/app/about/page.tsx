@@ -1,3 +1,5 @@
+import type { SiteImageKey } from "@/content/site-images";
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { CheckList, CtaBand, Media, PageHero, SectionHeading } from "@/components/ui";
@@ -15,14 +17,15 @@ const values = [
   { title: "Real value", body: "Great courts shouldn't cost a fortune. Off-peak court hire starts from $15 an hour." },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const img = await getSiteImages();
   return (
     <>
       <PageHero
         eyebrow="About us"
         title="More than just courts"
         intro="Brisbane Badminton is Queensland's first dedicated badminton venue: a home for social players, juniors, coaches and competitors alike."
-        image="/images/gallery/courts3.jpg"
+        image={img("about.hero")}
       />
 
       <section className="section">
@@ -44,7 +47,7 @@ export default function AboutPage() {
               items={["9 BWF-standard courts", "Open 7 days, year-round", "QBA-affiliated club", "PlayOn vouchers accepted"]}
             />
           </div>
-          <Media image="/images/gallery/building.jpg" alt="Brisbane Badminton venue entrance in Crestmead" label="Venue" className="aspect-[4/3] rounded-3xl" />
+          <Media image={img("about.venue")} alt="Brisbane Badminton venue entrance in Crestmead" label="Venue" className="aspect-[4/3] rounded-3xl" />
         </div>
       </section>
 
@@ -73,7 +76,7 @@ export default function AboutPage() {
                 className={`relative overflow-hidden rounded-2xl bg-ink-2 ${i === 0 ? "col-span-2 row-span-2 aspect-square lg:aspect-auto" : "aspect-square"}`}
               >
                 <Image
-                  src={g.src}
+                  src={img(`gallery.${i + 1}` as SiteImageKey)}
                   alt={g.alt}
                   fill
                   sizes={i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"}

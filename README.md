@@ -51,6 +51,12 @@ The program cards on `/academy` are managed in the portal under **Admin → Prog
 
 **Bookable programs.** Tick **Bookable in the portal** on a program (e.g. Adult Badminton Coaching, Little Smashers) to give it its own plans (Admin → Plans) and classes (Admin → Terms & classes, grouped by program). Terms are shared: dates, early bird, sibling discounts and cancellation notice apply to every program. Parents see each bookable program's plans, under its name, when they book. Junior Academy Training is bookable already; Advanced Squad stays invite only. A program with plans or classes can't be deleted (untick it instead). Needs `supabase/migrations/0017_bookable_programs.sql`.
 
+**Deleting a booking.** On Admin → Bookings → a booking, **Delete booking** needs a note for the parent. The booking, its classes, make-ups and class credits are removed, freed places go to the waiting list, the parent is emailed the note, and the audit log keeps what was deleted and why. Needs `supabase/migrations/0019_admin_delete_bookings.sql`.
+
+### Website photos (admin)
+
+**Admin → Site images** lists every background and page photo on the website (31 slots, grouped by page; the list is in `src/content/site-images.ts`). Upload a photo (JPG, PNG, WebP or AVIF, up to 10 MB) and click Save; the website updates straight away. Remove the photo and save to go back to the original in `public/images`. Photos are stored in the public Supabase bucket `site-images`. Needs `supabase/migrations/0018_site_images.sql`; until it is run the website uses the original photos. Program card photos are changed in Admin → Programs.
+
 ## Structure
 
 ```
@@ -103,7 +109,7 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 - **Families**: each child's level, photo / video consent (parents can't change it once answered), Advanced Squad invites and staff notes.
 - **Terms & classes**: the classes table shows who is coming this week (booked, minus children away, plus make-ups) and a **Max kids** box per class.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql`, `0014_late_join_credits.sql`, `0015_plan_price_per_class.sql`, `0016_trial_camp_prices.sql` and `0017_bookable_programs.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql`, `0014_late_join_credits.sql`, `0015_plan_price_per_class.sql`, `0016_trial_camp_prices.sql`, `0017_bookable_programs.sql`, `0018_site_images.sql` and `0019_admin_delete_bookings.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.

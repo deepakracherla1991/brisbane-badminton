@@ -5,14 +5,32 @@ import { ImagePlus, Loader2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { PROGRAM_IMAGE_BUCKET } from "@/lib/program-images";
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 /**
  * Photo picker for a program card. Uploads straight to the public program-images bucket
  * and puts the photo's URL in a hidden "image_url" field, saved with the rest of the form.
  */
-export function ProgramImageField({ initial }: { initial?: string | null }) {
+export function ProgramImageField({
+  initial,
+  bucket = PROGRAM_IMAGE_BUCKET,
+  maxMb = 5,
+  label = "Photo",
+  hint = "Landscape photo, at least 1200 × 900 px, under 5 MB. Click Save to publish it.",
+  removeText = "Remove photo",
+  migration = "0013",
+}: {
+  initial?: string | null;
+  /** Public storage bucket to upload to. */
+  bucket?: string;
+  maxMb?: number;
+  label?: string;
+  hint?: string;
+  removeText?: string;
+  /** Migration that creates the bucket, for the "not set up" message. */
+  migration?: string;
+}) {
+  const MAX_BYTES = maxMb * 1024 * 1024;
   const id = useId();
   const [url, setUrl] = useState(initial ?? "");
   const [busy, setBusy] = useState(false);
@@ -34,18 +52,18 @@ export function ProgramImageField({ initial }: { initial?: string | null }) {
   async function upload(file: File) {
     setError("");
     if (!TYPES.includes(file.type)) return setError("Choose a JPG, PNG, WebP or AVIF photo.");
-    if (file.size > MAX_BYTES) return setError("That photo is over 5 MB. Choose a smaller one.");
+    if (file.size > MAX_BYTES) return setError(`That photo is over ${maxMb} MB. Choose a smaller one.`);
     setBusy(true);
     try {
       const supabase = createClient();
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
       const path = `${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from(PROGRAM_IMAGE_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+      const { error: upErr } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false });
       if (upErr) throw upErr;
-      setUrl(supabase.storage.from(PROGRAM_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl);
+      setUrl(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
-      setError(/bucket/i.test(msg) ? "Photo storage isn't set up yet. Run migration 0013 in Supabase." : `Upload failed. ${msg}`.trim());
+      setError(/bucket/i.test(msg) ? `Photo storage isn't set up yet. Run migration ${migration} in Supabase.` : `Upload failed. ${msg}`.trim());
     } finally {
       setBusy(false);
     }
@@ -53,7 +71,7 @@ export function ProgramImageField({ initial }: { initial?: string | null }) {
 
   return (
     <div className="sm:col-span-2">
-      <span className="block text-sm text-zinc-300">Photo</span>
+      <span className="block text-sm text-zinc-300">{label}</span>
       <input ref={hidden} type="hidden" name="image_url" value={url} />
       <div className="mt-1.5 flex flex-wrap items-center gap-4">
         <div className="relative aspect-[4/3] w-40 overflow-hidden rounded-lg border border-line bg-ink">
@@ -90,10 +108,10 @@ export function ProgramImageField({ initial }: { initial?: string | null }) {
           />
           {url && (
             <button type="button" onClick={() => setUrl("")} className="flex items-center gap-1 text-xs text-zinc-400 hover:text-white">
-              <X className="h-3.5 w-3.5" /> Remove photo
+              <X className="h-3.5 w-3.5" /> {removeText}
             </button>
           )}
-          <p className="text-xs text-zinc-500">Landscape photo, at least 1200 × 900 px, under 5 MB. Click Save to publish it.</p>
+          <p className="text-xs text-zinc-500">{hint}</p>
         </div>
       </div>
       {error && (

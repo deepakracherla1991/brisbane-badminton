@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
 import { formatPrice } from "@/lib/portal/format";
-import { sendBookingEmail } from "@/lib/email";
+import { sendBookingDeletedEmail, sendBookingEmail } from "@/lib/email";
+import { sendPlacementEmails } from "@/lib/booking/placements";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
 import type { Booking, Plan, TermStatus } from "@/lib/booking/types";
 import type { FormState } from "@/lib/portal/types";
@@ -349,4 +350,53 @@ export async function saveOneOffPrices(_: FormState, fd: FormData): Promise<Form
   revalidatePath("/academy/enrol");
   refresh();
   return { success: "Saved. New trial and camp bookings use these prices." };
+}
+
+/**
+ * Deletes a booking (migration 0019). The note is required and emailed to the parent.
+ * Its classes, make-ups and credits are removed with it, and freed places go to the waiting list.
+ */
+export async function deleteBooking(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const id = str(fd, "id");
+  const note = str(fd, "note").slice(0, 1000);
+  if (note.length < 3) return { error: "Write a note for the parent. It's included in the email." };
+  const supabase = await createClient();
+  const { data: b } = await supabase
+    .from("bookings")
+    .select("*, students(full_name), profiles(full_name, email), terms(name), enrolments(id, status, class_id, classes(id, name, level, day_of_week, start_time, end_time, capacity))")
+    .eq("id", id)
+    .single<BookingJoined>();
+  if (!b) return { error: "Booking not found." };
+
+  // Without the 0019 policy the delete matches no rows, so check what was deleted.
+  const { data: gone, error } = await supabase.from("bookings").delete().eq("id", id).select("id");
+  if (error) return { error: error.message };
+  if (!gone?.length) return { error: "The booking wasn't deleted. Run supabase/migrations/0019_admin_delete_bookings.sql in Supabase, then try again." };
+
+  await audit(
+    admin.id,
+    "booking.deleted",
+    "booking",
+    id,
+    { reference: b.reference, child: b.students.full_name, parent: b.profiles.email, term: b.terms.name, plan: b.plan_name, status: b.status, payment_status: b.payment_status, total_cents: b.total_cents, paid_cents: b.paid_cents, classes: b.enrolments.map((e) => classLabel(e.classes)) },
+    null,
+    note,
+  );
+  const origin = await getOrigin();
+  await sendPlacementEmails(origin);
+  const sent = await sendBookingDeletedEmail({
+    to: b.profiles.email,
+    parentName: b.profiles.full_name,
+    childName: b.students.full_name,
+    reference: b.reference,
+    termName: b.terms.name,
+    planName: b.plan_name,
+    note,
+    origin,
+  });
+  refresh();
+  const q = new URLSearchParams({ term: b.term_id, show: "all", deleted: b.reference, email: sent.sent ? "sent" : "failed", to: b.profiles.email });
+  if (!sent.sent) q.set("reason", sent.reason.slice(0, 200));
+  redirect(`/portal/admin/bookings?${q}`);
 }

@@ -10,7 +10,6 @@ import { site } from "@/content/site";
 type Msg = { role: "user" | "assistant"; content: string; time: number };
 
 const STORAGE_KEY = "bb-chat-v1";
-const NUDGE_KEY = "bb-chat-nudged";
 const whatsappUrl = `https://wa.me/${site.contact.whatsapp.replace("+", "")}`;
 
 function store<T>(key: string, value?: T): T | null {
@@ -89,7 +88,6 @@ function Avatar({ size = "h-9 w-9", online = false }: { size?: string; online?: 
 
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
-  const [nudge, setNudge] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,10 +100,6 @@ export function ChatWidget() {
   useEffect(() => {
     const saved = store<Msg[]>(STORAGE_KEY);
     setMessages(saved?.length ? saved : [{ role: "assistant", content: WELCOME_MESSAGE, time: Date.now() }]);
-    if (!store<boolean>(NUDGE_KEY)) {
-      const t = setTimeout(() => setNudge(true), 5000);
-      return () => clearTimeout(t);
-    }
   }, []);
 
   useEffect(() => {
@@ -115,8 +109,6 @@ export function ChatWidget() {
 
   useEffect(() => {
     if (!open) return;
-    setNudge(false);
-    store(NUDGE_KEY, true);
     inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -333,17 +325,6 @@ export function ChatWidget() {
           )}
         </div>
       </div>
-
-      {/* Nudge bubble */}
-      {nudge && !open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="fixed right-5 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[60] max-w-60 rounded-2xl rounded-br-md bg-white px-4 py-3 text-left text-sm text-ink shadow-xl"
-        >
-          <span className="font-semibold">Questions?</span> Ask {ASSISTANT_NAME}, I reply instantly 🏸
-        </button>
-      )}
 
       {/* Launcher */}
       <button

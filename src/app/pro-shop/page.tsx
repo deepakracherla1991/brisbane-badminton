@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import { ButtonLink, CtaBand, Media, PageHero, SectionHeading, TodoNote } from "@/components/ui";
 
@@ -14,14 +15,15 @@ const categories = [
   { name: "Grips & accessories", body: "Overgrips, towel grips, bags and more." },
 ];
 
-export default function ProShopPage() {
+export default async function ProShopPage() {
+  const img = await getSiteImages();
   return (
     <>
       <PageHero
         eyebrow="Pro shop"
         title="Gear up"
         intro="Racquets, strings, shuttles and accessories, available at the front desk. Ask our team for advice on the right gear for your game."
-        image="/images/gallery/pro-shop2.jpg"
+        image={img("pro-shop.hero")}
       >
         <ButtonLink href="/contact">Ask about stock</ButtonLink>
       </PageHero>
@@ -29,7 +31,7 @@ export default function ProShopPage() {
       <section className="section">
         <div className="container-x">
           <SectionHeading eyebrow="In store" title="What we stock" />
-          <Media image="/images/gallery/pro-shop2.jpg" alt="Pro shop wall with racquets, shoes and apparel" className="mb-8 aspect-[21/9] rounded-3xl" />
+          <Media image={img("pro-shop.banner")} alt="Pro shop wall with racquets, shoes and apparel" className="mb-8 aspect-[21/9] rounded-3xl" />
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {categories.map((c) => (
               <li key={c.name} className="card p-6">

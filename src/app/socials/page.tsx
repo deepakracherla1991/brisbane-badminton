@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import { ButtonLink, CheckList, CtaBand, Media, PageHero, SectionHeading, TodoNote } from "@/components/ui";
 import { site } from "@/content/site";
@@ -7,14 +8,15 @@ export const metadata: Metadata = {
   description: "Social badminton sessions, leagues and community group bookings in Brisbane for all ages and skill levels.",
 };
 
-export default function SocialsPage() {
+export default async function SocialsPage() {
+  const img = await getSiteImages();
   return (
     <>
       <PageHero
         eyebrow="Socials"
         title="Find your game"
         intro="Social sessions, leagues and community bookings for all ages and skill levels. Come alone or bring the crew."
-        image="/images/home/home1.jpg"
+        image={img("socials.hero")}
       >
         <ButtonLink href="/contact">Get involved</ButtonLink>
       </PageHero>
@@ -25,7 +27,7 @@ export default function SocialsPage() {
             <SectionHeading eyebrow="Everyone welcome" title="Play, meet people, have fun" />
             <CheckList items={site.socials.points} />
           </div>
-          <Media image="/images/socials/fbwall.jpg" alt="Social badminton players group photo" label="Social" className="aspect-[4/3] rounded-3xl" />
+          <Media image={img("socials.photo")} alt="Social badminton players group photo" label="Social" className="aspect-[4/3] rounded-3xl" />
         </div>
       </section>
 
