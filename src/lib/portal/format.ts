@@ -58,3 +58,13 @@ export function safeNext(next: unknown, fallback = "/portal") {
     ? next
     : fallback;
 }
+
+/**
+ * The day a class's name mentions, if it differs from the day it runs on
+ * (e.g. "Monday Multi-Level" set to Saturday). Null when they match or the name has no day.
+ */
+export function nameDayMismatch(name: string, dayOfWeek: number): string | null {
+  const named = DAYS.filter((d) => new RegExp(`\\b${d}s?\\b`, "i").test(name));
+  if (!named.length || named.includes(DAYS[dayOfWeek])) return null;
+  return named[0];
+}

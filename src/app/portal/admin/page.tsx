@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
-import { classTime, dayName, termDates } from "@/lib/portal/format";
+import { classTime, dayName, nameDayMismatch, termDates } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { DateInput } from "@/components/portal/DateInput";
 import { createTerm, deleteClass, renameClass, setClassCapacity, setClassLevels } from "./actions";
@@ -324,6 +324,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                                   </SubmitButton>
                                 </ActionForm>
                               </details>
+                              {nameDayMismatch(c.name, c.day_of_week) && (
+                                <p role="alert" className="mt-1 max-w-56 rounded-md border border-amber-400/40 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">
+                                  Name says {nameDayMismatch(c.name, c.day_of_week)}, but it runs on {dayName(c.day_of_week)}. Parents see it under {dayName(c.day_of_week)}. Rename it, or Edit to change the day.
+                                </p>
+                              )}
                               <div className="mt-1 flex flex-wrap gap-1">
                                 {c.program === "advanced" && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300">Squad</span>}
                                 {c.invite_only && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-300">Invite only</span>}

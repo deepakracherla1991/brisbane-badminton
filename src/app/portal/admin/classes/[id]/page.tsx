@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
-import { ageFromDob, classTime } from "@/lib/portal/format";
+import { ageFromDob, classTime, dayName, nameDayMismatch } from "@/lib/portal/format";
 import { ClassForm } from "@/components/portal/ClassForm";
 import { PaymentSelect } from "@/components/portal/PaymentSelect";
 import { AdminWithdrawButton } from "@/components/portal/AdminWithdrawButton";
@@ -105,6 +105,11 @@ export default async function ClassAdminPage({
         <p className="mt-1 text-zinc-400">
           {classTime(cls)} · {enrolled.length}/{cls.capacity} enrolled · {waitlisted.length} waitlisted
         </p>
+        {nameDayMismatch(cls.name, cls.day_of_week) && (
+          <p role="alert" className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+            The name says {nameDayMismatch(cls.name, cls.day_of_week)}, but this class runs on {dayName(cls.day_of_week)}, so parents see it under {dayName(cls.day_of_week)}. Change the day or the name below.
+          </p>
+        )}
         {created && <p className="mt-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">Class created.</p>}
       </div>
 
