@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import { ButtonLink, CheckList, CtaBand, Media, PageHero, SectionHeading } from "@/components/ui";
 import { site } from "@/content/site";
@@ -13,14 +14,15 @@ const steps = [
   { title: "Play & compete", body: "Enter QBA-sanctioned tournaments and club events." },
 ];
 
-export default function ClubPage() {
+export default async function ClubPage() {
+  const img = await getSiteImages();
   return (
     <>
       <PageHero
         eyebrow="Club"
         title="Join the club"
         intro="A QBA-affiliated club recognised by Badminton Australia, offering a safe, structured environment and real pathways into competitive badminton."
-        image="/images/club/club.jpg"
+        image={img("club.hero")}
       >
         <ButtonLink href={site.links.clubJoin}>Register</ButtonLink>
       </PageHero>
@@ -31,7 +33,7 @@ export default function ClubPage() {
             <SectionHeading eyebrow="Membership benefits" title="Why join" />
             <CheckList items={site.club.points} />
           </div>
-          <Media image="/images/club/club-banner.jpg" alt="Club members group photo" label="Club" tone="court" className="aspect-[4/3] rounded-3xl" />
+          <Media image={img("club.photo")} alt="Club members group photo" label="Club" tone="court" className="aspect-[4/3] rounded-3xl" />
         </div>
       </section>
 

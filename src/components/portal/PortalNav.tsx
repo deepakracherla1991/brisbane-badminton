@@ -19,6 +19,7 @@ const ADMIN_LINKS = [
   { href: "/portal/admin/bookings", label: "Bookings" },
   { href: "/portal/admin/plans", label: "Plans" },
   { href: "/portal/admin/programs", label: "Programs" },
+  { href: "/portal/admin/site-images", label: "Site images" },
   { href: "/portal/admin/families", label: "Families" },
   { href: "/portal/admin", label: "Terms & classes" },
   { href: "/portal/account", label: "Account" },

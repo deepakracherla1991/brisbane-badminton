@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import { getOneOffPrices } from "@/lib/enrolment/prices";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,6 +21,7 @@ const byDay = kidsSessions.reduce<Record<string, string[]>>((acc, s) => {
 }, {});
 
 export default async function EnrolPage() {
+  const img = await getSiteImages();
   const { campWeekCents } = await getOneOffPrices();
   const profile = isSupabaseConfigured ? await getCurrentProfile().catch(() => null) : null;
   const member = profile
@@ -32,7 +34,7 @@ export default async function EnrolPage() {
         eyebrow="Academy classes"
         title={openTerms.length ? `${openTerms.map((t) => t.name).join(" & ")} enrolments open` : "Academy enrolment"}
         intro={`${openTerms.length ? `${enrolmentTerm.name}: ${enrolmentTerm.dates} (${enrolmentTerm.weeks} weeks). ` : ""}Group training, Advanced Squad, trial lessons and school holiday camps. Beginners welcome.`}
-        image="/images/academy/training2.jpg"
+        image={img("enrol.hero")}
       />
 
       <section className="section">

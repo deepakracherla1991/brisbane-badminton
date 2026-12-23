@@ -1,3 +1,5 @@
+import type { SiteImageKey } from "@/content/site-images";
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -42,6 +44,7 @@ const FACILITY_PHOTOS = [
 ];
 
 export default async function AcademyPage() {
+  const img = await getSiteImages();
   const { benefits, levels, steps, faqs } = site.academy;
   const programs = await getPublicPrograms();
   const allFaqs = [
@@ -63,7 +66,7 @@ export default async function AcademyPage() {
     <>
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-line">
-        <Image src="/images/academy/training2.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
+        <Image src={img("academy.hero")} alt="" fill priority sizes="100vw" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/40" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/80 to-transparent" />
         <div className="container-x relative py-16 sm:py-28">
@@ -226,8 +229,8 @@ export default async function AcademyPage() {
             intro="Train at our nine-court indoor badminton centre in Crestmead, providing a dedicated environment for junior development, adult coaching and competitive training."
           />
           <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {FACILITY_PHOTOS.map((photo, i) => (
-              <li key={photo.src} className={`relative overflow-hidden rounded-2xl ${i === 0 ? "col-span-2 aspect-[16/9] lg:col-span-2 lg:row-span-2 lg:aspect-auto" : "aspect-[4/3]"}`}>
+            {FACILITY_PHOTOS.map((photo, i) => ({ ...photo, src: img(`academy.facility-${i + 1}` as SiteImageKey) })).map((photo, i) => (
+              <li key={i} className={`relative overflow-hidden rounded-2xl ${i === 0 ? "col-span-2 aspect-[16/9] lg:col-span-2 lg:row-span-2 lg:aspect-auto" : "aspect-[4/3]"}`}>
                 <Image src={photo.src} alt={photo.alt} fill sizes={i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"} className="object-cover" />
               </li>
             ))}

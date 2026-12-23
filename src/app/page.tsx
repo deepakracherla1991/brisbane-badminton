@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import Image from "next/image";
 import Link from "next/link";
 import { Award, BadgeDollarSign, GraduationCap, LayoutGrid, Ticket, Users, type LucideIcon } from "lucide-react";
@@ -14,14 +15,15 @@ const icons: Record<string, LucideIcon> = {
   value: BadgeDollarSign,
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const img = await getSiteImages();
   return (
     <>
       {/* Hero */}
       {/* Full-screen background video with an even tint, so the footage stays visible behind the text. */}
       <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden">
-        <Image src={site.heroMedia.poster} alt="" fill priority sizes="100vw" className="object-cover" />
-        <HeroVideo />
+        <Image src={img("home.hero")} alt="" fill priority sizes="100vw" className="object-cover" />
+        <HeroVideo poster={img("home.hero")} />
         <div className="absolute inset-0 bg-ink/55" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/80 via-ink/35 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
@@ -78,7 +80,7 @@ export default function HomePage() {
               points={site.courtHire.points}
               cta={{ href: "/court-hire", label: "Court hire & rates" }}
               label="Courts"
-              image="/images/home/court-hire.jpg"
+              image={img("home.court-hire")}
             />
             <FeatureSplit
               eyebrow="Academy"
@@ -87,7 +89,7 @@ export default function HomePage() {
               points={site.academy.points}
               cta={{ href: "/academy", label: "View programs" }}
               label="Academy"
-              image="/images/academy/academyhome.jpg"
+              image={img("home.academy")}
               tone="court"
               reverse
             />
@@ -98,7 +100,7 @@ export default function HomePage() {
               points={site.socials.points}
               cta={{ href: "/socials", label: "Get involved" }}
               label="Social"
-              image="/images/socials/socials-2.jpg"
+              image={img("home.socials")}
             />
           </div>
         </div>

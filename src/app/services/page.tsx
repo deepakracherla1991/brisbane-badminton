@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import { ButtonLink, CheckList, CtaBand, Media, PageHero, SectionHeading, TodoNote } from "@/components/ui";
 import { site } from "@/content/site";
@@ -7,21 +8,22 @@ export const metadata: Metadata = {
   description: "Same-day badminton racquet restringing in Brisbane, plus corporate events, school programs and parties.",
 };
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const img = await getSiteImages();
   return (
     <>
       <PageHero
         eyebrow="Services"
         title="Restringing & more"
         intro="Best-value racquet restringing in Queensland, with same-day and express options. Plus events, school programs and parties."
-        image="/images/home/home3.jpg"
+        image={img("services.hero")}
       >
         <ButtonLink href="/contact">Book a restring</ButtonLink>
       </PageHero>
 
       <section className="section">
         <div className="container-x grid gap-12 lg:grid-cols-2 lg:items-center">
-          <Media image="/images/home/restringing.jpg" alt="Freshly strung racquets ready for collection" label="Strings" className="aspect-[4/3] rounded-3xl" />
+          <Media image={img("services.restringing")} alt="Freshly strung racquets ready for collection" label="Strings" className="aspect-[4/3] rounded-3xl" />
           <div>
             <SectionHeading
               eyebrow="Restringing"
