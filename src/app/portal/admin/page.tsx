@@ -2,13 +2,14 @@ import { Fragment } from "react";
 import { getBookingPrograms, programName } from "@/lib/booking/programs";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
-import { classTime, termDates } from "@/lib/portal/format";
+import { classTime, dayName, termDates } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { DateInput } from "@/components/portal/DateInput";
-import { createTerm, setClassCapacity, setClassLevels } from "./actions";
+import { createTerm, deleteClass, renameClass, setClassCapacity, setClassLevels } from "./actions";
+import { DayRows } from "@/components/portal/DayRows";
 import { playerOptions } from "@/content/enrolment";
 import { duplicateTerm, saveTermSettings, setTermStatus } from "./booking-actions";
 import { TERM_STATUS_LABELS, addDays, brisbaneToday, shortDate, type BookingTerm, type TermStatus } from "@/lib/booking/types";
@@ -53,6 +54,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     return i < 0 ? programs.length : i;
   };
   const classes = [...(rawClasses ?? [])].sort((a, b) => programRank(a.program) - programRank(b.program) || a.program.localeCompare(b.program) || (a.day_of_week + 6) % 7 - (b.day_of_week + 6) % 7 || a.start_time.localeCompare(b.start_time));
+  // Program, then day (already sorted), for the collapsible day groups.
+  const groups: { key: string; days: { day: number; classes: AcademyClass[] }[] }[] = [];
+  for (const c of classes) {
+    let g = groups.at(-1);
+    if (!g || g.key !== c.program) groups.push((g = { key: c.program, days: [] }));
+    let d = g.days.at(-1);
+    if (!d || d.day !== c.day_of_week) g.days.push((d = { day: c.day_of_week, classes: [] }));
+    d.classes.push(c);
+  }
   const classIds = (classes ?? []).map((c) => c.id);
   const { data: enrolments } = classIds.length
     ? await supabase.from("enrolments").select("class_id, status").in("class_id", classIds).neq("status", "withdrawn").returns<Pick<Enrolment, "class_id" | "status">[]>()
@@ -275,93 +285,136 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <th className="px-5 py-3 text-right font-medium">Max kids</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
-              {classes?.length ? (
-                classes.map((c, i) => {
-                  const s = stats(c.id);
-                  const w = thisWeek(c, s.enrolled);
-                  return (
-                    <Fragment key={c.id}>
-                    {(i === 0 || classes[i - 1].program !== c.program) && (
-                      <tr className="bg-white/[0.04]">
-                        <td colSpan={8} className="px-5 py-2.5">
-                          <span className="font-display text-sm font-bold uppercase tracking-wider text-white">{programName(programs, c.program)}</span>
-                          <Link href={`/portal/admin/classes/new?term=${term.id}&program=${c.program}`} className="ml-3 text-xs text-brand-300 hover:text-white">
-                            + Add class
-                          </Link>
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="hover:bg-white/[0.03]">
-                      <td className="px-5 py-3">
-                        <Link href={`/portal/admin/classes/${c.id}`} className="font-medium text-white hover:text-brand-300">
-                          {c.name}
+            {classes.length ? (
+              groups.map((g) => (
+                <Fragment key={g.key}>
+                  <tbody>
+                    <tr className="border-t border-line bg-white/[0.04]">
+                      <td colSpan={8} className="px-5 py-2.5">
+                        <span className="font-display text-sm font-bold uppercase tracking-wider text-white">{programName(programs, g.key)}</span>
+                        <Link href={`/portal/admin/classes/new?term=${term.id}&program=${g.key}`} className="ml-3 text-xs text-brand-300 hover:text-white">
+                          + Add class
                         </Link>
-                        {c.program === "advanced" && <span className="ml-2 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300">Squad</span>}
-                        {c.invite_only && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-300">Invite only</span>}
-                        {!c.is_published && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Hidden</span>}
-                      </td>
-                      <td className="px-5 py-3 text-zinc-300">{classTime(c)}</td>
-                      <td className="px-5 py-3 text-zinc-400">
-                        <details className="group">
-                          <summary className="cursor-pointer list-none hover:text-white [&::-webkit-details-marker]:hidden">
-                            {c.levels?.length ? c.levels.join(", ") : "All levels"}
-                            <span className="ml-1.5 text-xs text-brand-300 underline underline-offset-2 group-open:hidden">Edit</span>
-                          </summary>
-                          <ActionForm action={setClassLevels} className="mt-2 w-48 space-y-1.5 rounded-lg border border-line bg-ink p-3 text-xs">
-                            <input type="hidden" name="id" value={c.id} />
-                            {playerOptions.level.map((l) => (
-                              <label key={l} className="flex items-center gap-2 text-sm text-zinc-200">
-                                <input type="checkbox" name="levels" value={l} defaultChecked={c.levels?.includes(l)} className="h-4 w-4 accent-[#d92027]" /> {l}
-                              </label>
-                            ))}
-                            <p className="text-zinc-500">None ticked = all levels.</p>
-                            <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
-                              Save levels
-                            </SubmitButton>
-                          </ActionForm>
-                        </details>
-                      </td>
-                      <td className="px-5 py-3 text-zinc-300">{c.coach ?? "—"}</td>
-                      <td className={`px-5 py-3 text-right tabular-nums ${s.enrolled >= c.capacity ? "font-semibold text-amber-300" : "text-white"}`}>
-                        {s.enrolled}/{c.capacity}
-                      </td>
-                      <td className="px-5 py-3 text-right tabular-nums">
-                        {w ? (
-                          <>
-                            <span className="font-semibold text-white">{w.attending}</span>
-                            <span className="block text-xs text-zinc-500">
-                              {shortDate(w.date)}
-                              {w.away > 0 && ` · ${w.away} away`}
-                              {w.makeups > 0 && ` · +${w.makeups} make-up`}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-zinc-500">No class</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-right tabular-nums text-zinc-300">{s.waitlisted || "—"}</td>
-                      <td className="px-5 py-3 text-right">
-                        <ActionForm action={setClassCapacity} className="ml-auto flex w-40 flex-wrap items-center justify-end gap-1.5 text-left text-xs [&>div]:mt-1 [&>div]:w-full">
-                          <input type="hidden" name="id" value={c.id} />
-                          <input name="capacity" type="number" min={1} max={200} required defaultValue={c.capacity} aria-label={`Max kids for ${c.name}`} className="w-16 rounded-lg border border-line bg-ink px-2 py-1.5 text-right text-white focus:border-brand-300 focus:outline-none" />
-                          <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
-                            Set
-                          </SubmitButton>
-                        </ActionForm>
                       </td>
                     </tr>
-                    </Fragment>
-                  );
-                })
-              ) : (
+                  </tbody>
+                  {g.days.map((d) => (
+                    <DayRows
+                      key={d.day}
+                      label={dayName(d.day)}
+                      colSpan={8}
+                      summary={`${d.classes.length} class${d.classes.length === 1 ? "" : "es"} · ${d.classes.reduce((n, c) => n + stats(c.id).enrolled, 0)}/${d.classes.reduce((n, c) => n + c.capacity, 0)} booked`}
+                    >
+                      {d.classes.map((c) => {
+                        const s = stats(c.id);
+                        const w = thisWeek(c, s.enrolled);
+                        return (
+                          <tr key={c.id} className="align-top hover:bg-white/[0.03]">
+                            <td className="px-5 py-3">
+                              <details className="group">
+                                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                                  <span className="font-medium text-white group-hover:text-brand-300">{c.name}</span>
+                                  <span className="ml-1.5 text-xs text-brand-300 underline underline-offset-2 group-open:hidden">Rename</span>
+                                </summary>
+                                <ActionForm action={renameClass} className="mt-2 w-52 space-y-1.5 text-xs">
+                                  <input type="hidden" name="id" value={c.id} />
+                                  <input name="name" required maxLength={120} defaultValue={c.name} aria-label="Class name" className="w-full rounded-lg border border-line bg-ink px-2 py-1.5 text-sm text-white focus:border-brand-300 focus:outline-none" />
+                                  <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
+                                    Save name
+                                  </SubmitButton>
+                                </ActionForm>
+                              </details>
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {c.program === "advanced" && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300">Squad</span>}
+                                {c.invite_only && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-300">Invite only</span>}
+                                {!c.is_published && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Hidden</span>}
+                              </div>
+                            </td>
+                            <td className="px-5 py-3 text-zinc-300">{classTime(c)}</td>
+                            <td className="px-5 py-3 text-zinc-400">
+                              <details className="group">
+                                <summary className="cursor-pointer list-none hover:text-white [&::-webkit-details-marker]:hidden">
+                                  {c.levels?.length ? c.levels.join(", ") : "All levels"}
+                                  <span className="ml-1.5 text-xs text-brand-300 underline underline-offset-2 group-open:hidden">Edit</span>
+                                </summary>
+                                <ActionForm action={setClassLevels} className="mt-2 w-48 space-y-1.5 rounded-lg border border-line bg-ink p-3 text-xs">
+                                  <input type="hidden" name="id" value={c.id} />
+                                  {playerOptions.level.map((l) => (
+                                    <label key={l} className="flex items-center gap-2 text-sm text-zinc-200">
+                                      <input type="checkbox" name="levels" value={l} defaultChecked={c.levels?.includes(l)} className="h-4 w-4 accent-[#d92027]" /> {l}
+                                    </label>
+                                  ))}
+                                  <p className="text-zinc-500">None ticked = all levels.</p>
+                                  <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
+                                    Save levels
+                                  </SubmitButton>
+                                </ActionForm>
+                              </details>
+                            </td>
+                            <td className="px-5 py-3 text-zinc-300">{c.coach ?? "—"}</td>
+                            <td className={`px-5 py-3 text-right tabular-nums ${s.enrolled >= c.capacity ? "font-semibold text-amber-300" : "text-white"}`}>
+                              {s.enrolled}/{c.capacity}
+                            </td>
+                            <td className="px-5 py-3 text-right tabular-nums">
+                              {w ? (
+                                <>
+                                  <span className="font-semibold text-white">{w.attending}</span>
+                                  <span className="block text-xs text-zinc-500">
+                                    {shortDate(w.date)}
+                                    {w.away > 0 && ` · ${w.away} away`}
+                                    {w.makeups > 0 && ` · +${w.makeups} make-up`}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-zinc-500">No class</span>
+                              )}
+                            </td>
+                            <td className="px-5 py-3 text-right tabular-nums text-zinc-300">{s.waitlisted || "—"}</td>
+                            <td className="px-5 py-3 text-right">
+                              <div className="mb-2 flex items-center justify-end gap-1.5">
+                                <Link
+                                  href={`/portal/admin/classes/${c.id}`}
+                                  aria-label={`Edit ${c.name}`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-white/25 px-3 py-1.5 font-display text-xs font-semibold uppercase tracking-wider text-white hover:border-white hover:bg-white/5"
+                                >
+                                  <Pencil className="h-3 w-3" aria-hidden="true" /> Edit
+                                </Link>
+                                <ActionForm
+                                  action={deleteClass}
+                                  confirm={`Delete ${c.name}? This can't be undone.`}
+                                  className="text-left text-xs [&>div]:mt-1"
+                                >
+                                  <input type="hidden" name="id" value={c.id} />
+                                  <input type="hidden" name="stay" value="1" />
+                                  <SubmitButton variant="danger" pendingText="Deleting…" className="!px-3 !py-1.5 !text-xs">
+                                    <Trash2 className="mr-1 h-3 w-3" aria-hidden="true" /> Delete
+                                  </SubmitButton>
+                                </ActionForm>
+                              </div>
+                              <ActionForm action={setClassCapacity} className="ml-auto flex w-40 flex-wrap items-center justify-end gap-1.5 text-left text-xs [&>div]:mt-1 [&>div]:w-full">
+                                <input type="hidden" name="id" value={c.id} />
+                                <input name="capacity" type="number" min={1} max={200} required defaultValue={c.capacity} aria-label={`Max kids for ${c.name}`} className="w-16 rounded-lg border border-line bg-ink px-2 py-1.5 text-right text-white focus:border-brand-300 focus:outline-none" />
+                                <SubmitButton variant="ghost" className="!px-3 !py-1.5 !text-xs">
+                                  Set
+                                </SubmitButton>
+                              </ActionForm>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </DayRows>
+                  ))}
+                </Fragment>
+              ))
+            ) : (
+              <tbody>
                 <tr>
                   <td colSpan={8} className="px-5 py-8 text-center text-zinc-400">
                     No classes in {term.name} yet.
                   </td>
                 </tr>
-              )}
-            </tbody>
+              </tbody>
+            )}
           </table>
         </section>
       )}

@@ -120,6 +120,7 @@ export async function deleteClass(_: FormState, fd: FormData): Promise<FormState
   const { error } = await supabase.from("classes").delete().eq("id", id);
   if (error) return { error: error.message };
   refresh();
+  if (str(fd, "stay")) return { success: "Deleted." };
   redirect("/portal/admin");
 }
 
@@ -170,4 +171,16 @@ export async function setClassLevels(_: FormState, fd: FormData): Promise<FormSt
   if (error) return { error: error.message };
   refresh();
   return { success: levels.length ? `Saved: ${levels.join(", ")}.` : "Saved: all levels." };
+}
+
+/** Renames a class from the Terms & classes table. */
+export async function renameClass(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const name = str(fd, "name").slice(0, 120);
+  if (!name) return { error: "Enter a class name." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("classes").update({ name }).eq("id", str(fd, "id"));
+  if (error) return { error: error.message };
+  refresh();
+  return { success: "Saved." };
 }
