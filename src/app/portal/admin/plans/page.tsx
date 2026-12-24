@@ -53,7 +53,7 @@ function PlanFields({ plan, weeks, programs, defaultProgram }: { plan?: Plan; we
           {programs.map((p) => (
             <option key={p.key} value={p.key}>
               {p.name}
-              {p.inviteOnly ? " (invite only)" : p.bookable ? "" : " (not bookable)"}
+              {p.inviteOnly ? " (invite only)" : p.assigned && !p.bookable ? " (not bookable)" : ""}
             </option>
           ))}
           {plan && !programs.some((p) => p.key === plan.program) && <option value={plan.program}>{plan.program}</option>}

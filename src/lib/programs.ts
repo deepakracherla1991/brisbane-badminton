@@ -23,24 +23,26 @@ export type AcademyProgram = {
  * Read with a cookie-less client so public pages stay static (refreshed when an admin saves).
  * Falls back to the programs in src/content/site.ts until Supabase and migration 0013 are set up.
  */
+type Row = { slug: string; name: string; audience: string; summary: string; href: string; image_url: string | null; booking_key?: string | null; bookable?: boolean };
+
 export async function getPublicPrograms(): Promise<Program[]> {
   const fallback = site.academy.programs;
   if (!isSupabaseConfigured) return fallback;
   try {
     const supabase = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await supabase
-      .from("academy_programs")
-      .select("slug, name, audience, summary, href, image_url")
-      .eq("active", true)
-      .order("sort_order")
-      .order("created_at");
+    const query = (columns: string) =>
+      supabase.from("academy_programs").select(columns).eq("active", true).order("sort_order").order("created_at").returns<Row[]>();
+    // booking_key and bookable come with migration 0017.
+    let { data, error } = await query("slug, name, audience, summary, href, image_url, booking_key, bookable");
+    if (error) ({ data, error } = await query("slug, name, audience, summary, href, image_url"));
     if (error || !data?.length) return fallback;
     return data.map((p) => ({
       slug: p.slug,
       name: p.name,
       audience: p.audience,
       summary: p.summary,
-      href: p.href || "/contact",
+      // Bookable programs open the booking page with only their plans and classes.
+      href: p.booking_key && p.bookable ? `/portal/book?program=${encodeURIComponent(p.booking_key)}` : p.href || "/contact",
       image: p.image_url || undefined,
       points: [],
     }));

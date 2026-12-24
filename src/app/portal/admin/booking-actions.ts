@@ -1,6 +1,6 @@
 "use server";
 
-import { getBookingPrograms } from "@/lib/booking/programs";
+import { ensureProgramKey, getBookingPrograms } from "@/lib/booking/programs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -178,7 +178,10 @@ export async function savePlan(_: FormState, fd: FormData): Promise<FormState> {
   const programs = await getBookingPrograms(supabase);
   if (!programs.some((p) => p.key === fields.program)) {
     const { data: current } = id ? await supabase.from("plans").select("program").eq("id", id).maybeSingle<{ program: string }>() : { data: null };
-    if (current?.program !== fields.program) return { error: "Choose a program. To add one, tick \"Bookable in the portal\" on it in Admin → Programs." };
+    if (current?.program !== fields.program) return { error: "Choose a program. Programs are added in Admin → Programs." };
+  } else {
+    const keyError = await ensureProgramKey(supabase, fields.program);
+    if (keyError) return { error: keyError };
   }
   if (!id) {
     const termId = str(fd, "term_id");

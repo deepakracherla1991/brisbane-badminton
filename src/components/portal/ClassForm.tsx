@@ -40,7 +40,7 @@ export function ClassForm({
             {programs.map((p) => (
               <option key={p.key} value={p.key}>
                 {p.name}
-                {p.inviteOnly ? " (invite only)" : p.bookable ? "" : " (not bookable)"}
+                {p.inviteOnly ? " (invite only)" : p.assigned && !p.bookable ? " (not bookable)" : ""}
               </option>
             ))}
             {v && !programs.some((p) => p.key === v.program) && <option value={v.program}>{v.program}</option>}
