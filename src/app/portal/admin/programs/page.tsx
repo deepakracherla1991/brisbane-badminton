@@ -38,6 +38,20 @@ function ProgramFields({ program }: { program?: AcademyProgram }) {
         &ldquo;Explore program&rdquo; button goes to <span className="text-zinc-500">(bookable programs open their own booking page instead)</span>
         <input name="href" list="program-links" required maxLength={300} defaultValue={program?.href ?? "/academy/enrol"} className={inputClass} />
       </label>
+      <div className="grid grid-cols-2 gap-3">
+        {(program?.min_age != null || program?.max_age != null) && <input type="hidden" name="had_ages" value="1" />}
+        <label className={labelClass}>
+          Minimum age
+          <input name="min_age" type="number" min={0} max={120} defaultValue={program?.min_age ?? ""} placeholder="Any" className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Maximum age
+          <input name="max_age" type="number" min={0} max={120} defaultValue={program?.max_age ?? ""} placeholder="Any" className={inputClass} />
+        </label>
+        <p className="col-span-2 -mt-1 text-xs text-zinc-500">
+          Parents only see this program for players of these ages (on the term start). Leave empty for any age. E.g. kids 5–17, adults 18+.
+        </p>
+      </div>
       <label className={labelClass}>
         Display order <span className="text-zinc-500">(lowest first)</span>
         <input name="sort_order" type="number" defaultValue={program?.sort_order ?? 100} className={inputClass} />
@@ -107,6 +121,11 @@ export default async function ProgramsPage() {
                   <span className="font-display text-lg font-bold uppercase text-white">{p.name}</span>
                   {!p.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Hidden</span>}
                   {p.bookable && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300">Bookable</span>}
+                  {(p.min_age != null || p.max_age != null) && (
+                    <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-300">
+                      {p.max_age != null ? `Ages ${p.min_age ?? 0}–${p.max_age}` : `Ages ${p.min_age}+`}
+                    </span>
+                  )}
                   <span className="block truncate text-sm text-zinc-400">
                     {p.audience ? `${p.audience} · ` : ""}
                     {p.summary}

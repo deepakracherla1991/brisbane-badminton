@@ -8,7 +8,7 @@ import { termDates } from "@/lib/portal/format";
 import { isSquareConfigured } from "@/lib/square";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
 import { sortFamily } from "@/lib/booking/server";
-import { brisbaneToday, type BookingTerm, type ClassPlace, type Plan } from "@/lib/booking/types";
+import { brisbaneToday, familyPlaces, type BookingTerm, type ClassPlace, type Plan } from "@/lib/booking/types";
 import { BookingWizard, type WizardChild, type WizardClass } from "@/components/booking/BookingWizard";
 import type { AcademyClass, Student } from "@/lib/portal/types";
 
@@ -43,6 +43,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   const programs = allPrograms
     .filter((p) => !only || p.key === only.key || (only.key === "kids" && p.key === "advanced"))
     .map((p) => ({ key: p.key, name: p.name }));
+  // Program age limits apply to every program's classes, including ones reached through a shared plan.
+  const programAges = Object.fromEntries(allPrograms.map((p) => [p.key, { min: p.minAge ?? null, max: p.maxAge ?? null }]));
   const [{ data: plans }, { data: classes }, { data: places }, { data: students }] = await Promise.all([
     supabase.from("plans").select("*").eq("term_id", term.id).eq("active", true).order("sort_order").returns<Plan[]>(),
     supabase.from("classes").select("*").eq("term_id", term.id).eq("is_published", true).order("day_of_week").order("start_time").returns<AcademyClass[]>(),
@@ -58,12 +60,14 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       ])
     : [{ data: [] }, { data: [] }];
 
-  const children: WizardChild[] = family.map((s, i) => ({
+  const famPlaces = familyPlaces(family, brisbaneToday());
+  const children: WizardChild[] = family.map((s) => ({
     id: s.id,
     name: s.full_name,
     dob: s.date_of_birth,
     level: s.level ?? null,
-    position: i + 1,
+    position: famPlaces.get(s.id)?.position ?? 1,
+    adult: famPlaces.get(s.id)?.adult ?? false,
     invited: (invites ?? []).some((x) => x.student_id === s.id),
     bookedClassIds: (booked ?? []).filter((b) => b.student_id === s.id).map((b) => b.class_id),
   }));
@@ -109,6 +113,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       <BookingWizard
         term={term}
         programs={programs}
+        programAges={programAges}
         plans={(plans ?? []).filter((p) => planPrograms(p).some((k) => programs.some((g) => g.key === k)))}
         classes={wizardClasses}
         family={children}

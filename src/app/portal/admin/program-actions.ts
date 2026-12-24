@@ -51,9 +51,31 @@ export async function saveProgram(_: FormState, fd: FormData): Promise<FormState
   if (!isSafeHref(href)) return { error: "The button link must be a page on this site (starting with /) or an https:// link." };
   if (imageUrl && !imageUrl.startsWith("/") && !imageUrl.startsWith("https://")) return { error: "That image link isn't valid. Upload the photo again." };
   if (!Number.isFinite(sortOrder)) return { error: "Display order must be a number." };
+  const age = (key: string) => (str(fd, key) === "" ? null : Number.parseInt(str(fd, key), 10));
+  const minAge = age("min_age");
+  const maxAge = age("max_age");
+  if ([minAge, maxAge].some((a) => a != null && !(a >= 0 && a <= 120))) return { error: "Ages must be between 0 and 120, or empty for any age." };
+  if (minAge != null && maxAge != null && minAge > maxAge) return { error: "The minimum age can't be more than the maximum age." };
 
-  const fields = { name, audience, summary, href, image_url: imageUrl, sort_order: sortOrder, active, bookable, updated_at: new Date().toISOString() };
-  const missing0017 = (m: string) => /bookable|booking_key/.test(m) ? "Run supabase/migrations/0017_bookable_programs.sql in Supabase first, then save again." : m;
+  const fields = {
+    name,
+    audience,
+    summary,
+    href,
+    image_url: imageUrl,
+    sort_order: sortOrder,
+    active,
+    bookable,
+    // Only sent once set, so programs still save before migration 0023.
+    ...(minAge != null || maxAge != null || str(fd, "had_ages") ? { min_age: minAge, max_age: maxAge } : {}),
+    updated_at: new Date().toISOString(),
+  };
+  const missing0017 = (m: string) =>
+    /bookable|booking_key/.test(m)
+      ? "Run supabase/migrations/0017_bookable_programs.sql in Supabase first, then save again."
+      : /min_age|max_age/.test(m)
+        ? "To set age limits, run supabase/migrations/0023_program_ages_adults.sql in Supabase first, then save again."
+        : m;
   const supabase = await createClient();
 
   if (!id) {
