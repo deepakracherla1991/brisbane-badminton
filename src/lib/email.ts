@@ -266,7 +266,7 @@ export async function sendBookingEmail(b: {
   const details = `Reference: ${s(b.reference)}<br>Term: ${escape(b.termName)}<br>Plan: ${escape(b.planName)}<br>Classes: ${b.classes.map(escape).join("; ")}<br>Amount: ${escape(money)}`;
   const method = paymentMethods.find((m) => m.id === b.paymentMethod)?.label ?? b.paymentMethod;
   const copy = {
-    received: { subject: `Booking received: ${b.childName} – ${b.reference}`, title: "Booking received", lead: `${s(b.childName)}'s place is reserved. We're checking your payment (${escape(method)}) and will confirm shortly.` },
+    received: { subject: `Enrolment received: ${b.childName} – ${b.reference}`, title: "Enrolment received", lead: `${s(b.childName)}'s place is reserved. We're checking your payment (${escape(method)}) and will confirm shortly.` },
     paid: { subject: `Booking confirmed: ${b.childName} – ${b.reference}`, title: "Payment received, you're booked in!", lead: `Thanks! We've received your card payment and ${s(b.childName)} is booked in.` },
     waitlisted: { subject: `Waiting list: ${b.childName} – ${b.reference}`, title: "You're on the waiting list", lead: `A class you chose is full, so ${s(b.childName)} is on the waiting list. No payment is taken until a place is offered and accepted.` },
     approved: { subject: `Payment approved: ${b.childName} – ${b.reference}`, title: "Payment approved, you're booked in!", lead: `We've checked your payment and ${s(b.childName)}'s booking is confirmed.` },

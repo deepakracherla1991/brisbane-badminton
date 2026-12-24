@@ -244,7 +244,7 @@ export function BookingWizard({
     return (
       <div className="card mx-auto max-w-2xl p-6 text-center sm:p-10">
         <CheckCircle2 className={`mx-auto h-14 w-14 ${waiting ? "text-amber-300" : "text-emerald-400"}`} aria-hidden="true" />
-        <h2 className="mt-4 text-3xl font-bold">{waiting ? "You're on the waiting list" : "Booking received!"}</h2>
+        <h2 className="mt-4 text-3xl font-bold">{waiting ? "You're on the waiting list" : "Enrolment received!"}</h2>
         <p className="mt-2 text-zinc-300">
           {waiting
             ? `A class you chose is full, so ${child?.name} is on the waiting list. No payment is taken until we offer you a place.`
