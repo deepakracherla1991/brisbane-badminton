@@ -66,7 +66,7 @@ export default async function AcademyPage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden border-b border-line">
+      <section className="theme-dark relative overflow-hidden border-b border-line bg-ink">
         <Image src={img("academy.hero")} alt="" fill priority sizes="100vw" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/40" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/80 to-transparent" />

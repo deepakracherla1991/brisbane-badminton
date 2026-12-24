@@ -15,6 +15,73 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/*
+ * Monument & White theme.
+ * The components were written for a dark site (bg-ink, text-white, text-zinc-*), so the light look is made by
+ * remapping those colour tokens here. Areas marked .theme-dark (header, footer, photo heroes, chat header) and
+ * anything on solid red keep the dark "Monument" values, so white text stays white there.
+ */
+:root {
+  --color-ink: #f6f6f7;     /* page */
+  --color-ink-2: #ffffff;   /* cards */
+  --color-ink-3: #ececee;
+  --color-line: #e1e1e5;
+  --color-white: #323233;   /* "white" text and white tints become Monument */
+  --color-black: #323233;
+  --color-zinc-100: #323233;
+  --color-zinc-200: #3f3f42;
+  --color-zinc-300: #3f3f42;
+  --color-zinc-400: #5f5f66;
+  --color-zinc-500: #74747c;
+  --color-zinc-600: #a1a1aa;
+  --color-brand-300: #c41c23;
+  --color-shuttle: #ffffff;
+  /* Accent text, darkened to read on light backgrounds. */
+  --color-emerald-100: #065f46;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #047857;
+  --color-amber-100: #92400e;
+  --color-amber-200: #92400e;
+  --color-amber-300: #b45309;
+  --color-red-200: #b91c1c;
+  --color-red-300: #b91c1c;
+  --color-sky-200: #0369a1;
+  --color-sky-300: #0369a1;
+  color-scheme: light;
+}
+
+.theme-dark,
+.bg-brand,
+.bg-brand-600 {
+  --color-ink: #323233;
+  --color-ink-2: #3c3c3e;
+  --color-ink-3: #48484a;
+  --color-line: #4a4a4d;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #b4b4bb;
+  --color-zinc-500: #9a9aa1;
+  --color-zinc-600: #71717a;
+  --color-brand-300: #ff6b6b;
+  --color-shuttle: #f4f1ea;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-sky-200: #bae6fd;
+  --color-sky-300: #7dd3fc;
+  color-scheme: dark;
+}
+
 @layer base {
   html { scroll-behavior: smooth; }
   body {

@@ -73,7 +73,7 @@ export function PageHero({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden border-b border-line">
+    <section className={`relative overflow-hidden border-b border-line ${image ? "theme-dark bg-ink" : ""}`}>
       {image ? (
         <>
           <Image src={image} alt="" fill priority sizes="100vw" className="object-cover" />
@@ -157,7 +157,7 @@ export function Media({
       ? "bg-gradient-to-br from-court via-[#174f43] to-ink"
       : "bg-gradient-to-br from-brand via-[#7a1414] to-ink";
   return (
-    <div className={`relative overflow-hidden ${bg} ${className}`}>
+    <div className={`theme-dark relative overflow-hidden ${bg} ${className}`}>
       {image ? (
         <Image src={image} alt={alt} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" priority={priority} />
       ) : (

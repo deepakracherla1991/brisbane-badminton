@@ -179,7 +179,7 @@ export function ChatWidget() {
         className="fixed top-20 right-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] left-3 z-[60] flex flex-col sm:top-auto sm:left-auto sm:h-[min(600px,calc(100dvh-8rem))] sm:w-[400px] overflow-hidden rounded-3xl border border-line bg-ink shadow-2xl shadow-black/60"
       >
         {/* Header */}
-        <div className="flex items-center gap-3 border-b border-line bg-gradient-to-r from-[#2a0709] to-ink-2 px-4 py-3.5">
+        <div className="theme-dark flex items-center gap-3 border-b border-line bg-gradient-to-r from-[#2a0709] to-ink-2 px-4 py-3.5">
           <Avatar size="h-12 w-12" online />
           <div className="min-w-0 flex-1">
             <p className="font-display text-lg leading-tight font-semibold tracking-wide text-white">{ASSISTANT_NAME}</p>

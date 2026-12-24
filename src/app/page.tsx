@@ -23,7 +23,7 @@ export default async function HomePage() {
     <>
       {/* Hero */}
       {/* Full-screen background video with an even tint, so the footage stays visible behind the text. */}
-      <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden">
+      <section className="theme-dark relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden bg-ink">
         <Image src={img("home.hero")} alt="" fill priority sizes="100vw" className="object-cover" />
         <HeroVideo poster={img("home.hero")} />
         <div className="absolute inset-0 bg-ink/55" />

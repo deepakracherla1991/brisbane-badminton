@@ -30,7 +30,7 @@ export function Header() {
 
   return (
     <>
-    <header className="sticky top-0 z-50 border-b border-line/80 bg-ink/85 backdrop-blur-md">
+    <header className="theme-dark sticky top-0 z-50 border-b border-line/80 bg-ink/95 backdrop-blur-md">
       <div className="container-x flex h-16 items-center justify-between gap-4">
         <Link href={adminArea ? "/portal/admin/today" : "/"} aria-label={adminArea ? "Admin home" : `${site.name} home`}>
           <Logo priority className="h-8 w-auto sm:h-9" />
