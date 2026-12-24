@@ -2,6 +2,7 @@ import { coaches, site } from "@/content/site";
 import { advancedSession, campPricePerWeekCents, enrolmentTerm, kidsSessions, openTerms, planSummary, plans, terms } from "@/content/enrolment";
 
 import { ASSISTANT_NAME } from "./assistant-config";
+import { defaultCourtRates, ratePrice, type CourtRate } from "./court-rates";
 
 export * from "./assistant-config";
 
@@ -16,10 +17,10 @@ function list(items: readonly string[]) {
  * System prompt built from src/content/site.ts so the assistant always matches the website.
  * Kept free of timestamps or per-request data so it can be prompt-cached.
  */
-export function buildSystemPrompt() {
+export function buildSystemPrompt(courtRates: CourtRate[] = defaultCourtRates) {
   const { contact } = site;
-  const rates = site.courtHire.rates
-    .map((r) => `- ${r.label}: ${r.price} ${r.unit} (${r.note})`)
+  const rates = courtRates
+    .map((r) => `- ${r.label}: ${ratePrice(r.price_cents)} per court / hour${r.note ? ` (${r.note})` : ""}`)
     .join("\n");
   const programs = site.academy.programs.map((p) => `- ${p.name} (${p.audience}): ${p.summary}`).join("\n");
   const sessions = site.socials.sessions.map((s) => `- ${s.name}: ${s.detail}`).join("\n");
@@ -60,7 +61,7 @@ ${list(site.hours.map((h) => `${h.days}: ${h.time}`))}
 # Court hire (${page("/court-hire")})
 ${list(site.courtHire.points)}
 Book online with live availability: ${site.links.bookCourt}
-Weekday rates (per court, per hour, up to four players per court). Weekend and public holiday prices are shown in the booking system:
+Court hire rates (per court, per hour, up to four players per court). Any other prices are shown in the booking system:
 ${rates}
 
 # Academy (${page("/academy")})
@@ -110,7 +111,7 @@ ${faqs}`;
  * Keyword-based answers used when no Anthropic API key is configured
  * (or the API is unavailable), so the widget still helps with the basics.
  */
-export function offlineAnswer(question: string): string {
+export function offlineAnswer(question: string, courtRates: CourtRate[] = defaultCourtRates): string {
   const q = question.toLowerCase();
   const { contact } = site;
   const help = `For anything else, WhatsApp us (${whatsappUrl}) or call ${contact.phones[0].display}.`;
@@ -119,7 +120,7 @@ export function offlineAnswer(question: string): string {
   if (has("hour", "open", "close", "time", "when"))
     return `We're open 7 days:\n${list(site.hours.map((h) => `${h.days}: ${h.time}`))}`;
   if (has("price", "cost", "how much", "rate", "fee", "$", "hire", "book", "court"))
-    return `Weekday court hire is $15/hr before 2pm, $20/hr 2–5pm and $25/hr from 5pm (per court). See live availability and book online: ${site.links.bookCourt}`;
+    return `Court hire (per court, per hour):\n${list(courtRates.map((r) => `${r.label}: ${ratePrice(r.price_cents)}${r.note ? ` (${r.note})` : ""}`))}\nSee live availability and book online: ${site.links.bookCourt}`;
   if (has("where", "address", "located", "location", "direction", "park", "map"))
     return `We're at ${contact.addressFull}. Directions: ${contact.mapsUrl}`;
   if (has("academy", "coach", "lesson", "train", "class", "kid", "junior", "child", "camp", "holiday"))

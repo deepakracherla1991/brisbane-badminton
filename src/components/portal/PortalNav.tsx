@@ -29,6 +29,7 @@ const ADMIN_LINKS: NavItem[] = [
   },
   { href: "/portal/admin/programs", label: "Programs" },
   { href: "/portal/admin/coaches", label: "Coaches" },
+  { href: "/portal/admin/court-hire", label: "Court hire" },
   { href: "/portal/admin/site-images", label: "Site images" },
   { href: "/portal/admin/families", label: "Families" },
   { href: "/portal/account", label: "Account" },

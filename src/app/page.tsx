@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Award, BadgeDollarSign, GraduationCap, LayoutGrid, Ticket, Users, type LucideIcon } from "lucide-react";
 import { ButtonLink, CtaBand, FeatureSplit, SectionHeading } from "@/components/ui";
 import { site } from "@/content/site";
+import { fromPrice, getCourtRates } from "@/lib/court-rates";
 import { HeroVideo } from "@/components/HeroVideo";
 
 const icons: Record<string, LucideIcon> = {
@@ -16,7 +17,8 @@ const icons: Record<string, LucideIcon> = {
 };
 
 export default async function HomePage() {
-  const img = await getSiteImages();
+  const [img, courtRates] = await Promise.all([getSiteImages(), getCourtRates()]);
+  const courtPoints = site.courtHire.points.map((p) => (/^From \$/.test(p) ? `From ${fromPrice(courtRates)}/hr` : p));
   return (
     <>
       {/* Hero */}
@@ -77,7 +79,7 @@ export default async function HomePage() {
               eyebrow="Court hire"
               title="Play more, pay less"
               body="Purpose-built badminton courts with the ceiling height for clean, high clears. Book online in seconds."
-              points={site.courtHire.points}
+              points={courtPoints}
               cta={{ href: "/court-hire", label: "Court hire & rates" }}
               label="Courts"
               image={img("home.court-hire")}

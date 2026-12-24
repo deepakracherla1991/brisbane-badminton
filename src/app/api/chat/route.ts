@@ -1,12 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { MAX_MESSAGE_CHARS, MAX_USER_MESSAGES, buildSystemPrompt, offlineAnswer } from "@/lib/assistant";
+import { MAX_MESSAGE_CHARS, MAX_USER_MESSAGES, buildSystemPrompt, offlineAnswer as offlineAnswerWith } from "@/lib/assistant";
+import { getCourtRates } from "@/lib/court-rates";
 
 export const runtime = "nodejs";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const MODEL = "claude-opus-5-5";
-const SYSTEM_PROMPT = buildSystemPrompt();
 
 // Simple per-IP limit (per server instance) to stop abuse: 40 requests per 10 minutes.
 const WINDOW_MS = 10 * 60 * 1000;
@@ -71,6 +71,10 @@ export async function POST(req: Request) {
   }
 
   const question = messages[messages.length - 1].content;
+  // Court hire rates are set by admins; the prompt stays identical between changes, so caching still works.
+  const courtRates = await getCourtRates();
+  const SYSTEM_PROMPT = buildSystemPrompt(courtRates);
+  const offlineAnswer = (q: string) => offlineAnswerWith(q, courtRates);
 
   // No API key configured: answer common questions from the site content.
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {

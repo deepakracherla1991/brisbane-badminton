@@ -405,3 +405,32 @@ export async function deleteBooking(_: FormState, fd: FormData): Promise<FormSta
   if (!sent.sent) q.set("reason", sent.reason.slice(0, 200));
   redirect(`/portal/admin/bookings?${q}`);
 }
+
+// ---------------------------------------------------------------------------
+// Court hire rates (migration 0021)
+// ---------------------------------------------------------------------------
+
+export async function saveCourtRates(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const labels = fd.getAll("label").map((v) => String(v).trim());
+  const prices = fd.getAll("price").map((v) => String(v).trim());
+  const notes = fd.getAll("note").map((v) => String(v).trim());
+  const rates: { label: string; price_cents: number; note: string }[] = [];
+  for (let i = 0; i < labels.length; i++) {
+    // A row with no name and no price is an empty slot.
+    if (!labels[i] && !prices[i]) continue;
+    if (!labels[i]) return { error: `Row ${i + 1}: enter a name, e.g. Off-peak.` };
+    const c = prices[i] ? cents(prices[i]) : Number.NaN;
+    if (Number.isNaN(c) || c < 0) return { error: `${labels[i]}: enter the price per court per hour, e.g. 15.` };
+    if (labels[i].length > 40 || (notes[i] ?? "").length > 80) return { error: `${labels[i]}: keep the name under 40 characters and the times under 80.` };
+    rates.push({ label: labels[i], price_cents: c, note: notes[i] ?? "" });
+  }
+  if (!rates.length) return { error: "Add at least one rate." };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("academy_settings").select("court_rates").eq("id", true).maybeSingle();
+  const { error } = await supabase.from("academy_settings").upsert({ id: true, court_rates: rates, updated_at: new Date().toISOString() });
+  if (error) return { error: /court_rates|academy_settings/.test(error.message) ? "Run supabase/migrations/0021_court_rates.sql in Supabase first, then save again." : error.message };
+  await audit(admin.id, "settings.court_rates", "settings", "academy", before, { court_rates: rates });
+  revalidatePath("/", "layout");
+  return { success: "Saved. The Court hire page shows the new prices." };
+}

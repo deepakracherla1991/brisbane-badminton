@@ -55,6 +55,8 @@ The program cards on `/academy` are managed in the portal under **Admin → Prog
 
 **Coaches.** **Admin → Coaches** adds, edits, hides and deletes the coaches in "Meet our coaching team" on `/academy`: name, role, an optional profile (qualifications, experience, specialisations), photo and display order. Needs `supabase/migrations/0020_academy_coaches.sql`, which copies in the current coaches; until it is run the page shows the coaches in `site.ts`.
 
+**Court hire rates.** **Admin → Court hire** edits the rates on `/court-hire` (name, price per court per hour, when it applies; up to 8, e.g. add weekend rates). The cheapest is used for "from $X an hour" on the home and About pages, and the chat assistant quotes them. It only changes the website: change the booking system's prices too. Needs `supabase/migrations/0021_court_rates.sql`, which copies in the current rates.
+
 ### Website photos (admin)
 
 **Admin → Site images** lists every background and page photo on the website (31 slots, grouped by page; the list is in `src/content/site-images.ts`). Upload a photo (JPG, PNG, WebP or AVIF, up to 10 MB) and click Save; the website updates straight away. Remove the photo and save to go back to the original in `public/images`. Photos are stored in the public Supabase bucket `site-images`. Needs `supabase/migrations/0018_site_images.sql`; until it is run the website uses the original photos. Program card photos are changed in Admin → Programs.
@@ -111,7 +113,7 @@ The server (`create_booking` in `supabase/migrations/0006_booking_system.sql`) r
 - **Families**: each child's level, photo / video consent (parents can't change it once answered), Advanced Squad invites and staff notes.
 - **Terms & classes**: the classes table shows who is coming this week (booked, minus children away, plus make-ups) and a **Max kids** box per class.
 
-**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql`, `0014_late_join_credits.sql`, `0015_plan_price_per_class.sql`, `0016_trial_camp_prices.sql`, `0017_bookable_programs.sql`, `0018_site_images.sql`, `0019_admin_delete_bookings.sql` and `0020_academy_coaches.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
+**Setup:** run `supabase/migrations/0006_booking_system.sql`, then `0007_fill_timetable.sql` and `0008_upgrades_and_credits.sql` , `0009_credit_activity_log.sql`, `0010_cancel_notice_setting.sql`, `0011_student_notes.sql`, `0012_waitlist_autoplace.sql`, `0013_academy_programs.sql`, `0014_late_join_credits.sql`, `0015_plan_price_per_class.sql`, `0016_trial_camp_prices.sql`, `0017_bookable_programs.sql`, `0018_site_images.sql`, `0019_admin_delete_bookings.sql`, `0020_academy_coaches.sql` and `0021_court_rates.sql`, in the Supabase SQL editor (after 0001–0005). It opens Term 1 2027 with the standard plans and nine classes; the Double Term plans are added but not offered.
 
 **Managing a booking** (My bookings → Manage, `/portal/bookings/<id>`):
 - **No cancellations or refunds.** Parents can't cancel a booking (only an unfinished card checkout); staff still can from the admin booking page.
