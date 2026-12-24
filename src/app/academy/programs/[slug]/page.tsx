@@ -38,7 +38,16 @@ export default async function ProgramPage({ params }: { params: Promise<{ slug: 
   const { data: term } = await supabase.from("terms").select("*").eq("status", "open").maybeSingle<BookingTerm>();
   const [{ data: plans }, { data: classes }, { data: places }] = term
     ? await Promise.all([
-        supabase.from("plans").select("*").eq("term_id", term.id).eq("program", key).eq("active", true).order("sort_order").returns<Plan[]>(),
+        // Plans for this program, including plans shared with other programs (migration 0022).
+        supabase
+          .from("plans")
+          .select("*")
+          .eq("term_id", term.id)
+          .contains("programs", [key])
+          .eq("active", true)
+          .order("sort_order")
+          .returns<Plan[]>()
+          .then((r) => (r.error ? supabase.from("plans").select("*").eq("term_id", term.id).eq("program", key).eq("active", true).order("sort_order").returns<Plan[]>() : r)),
         supabase.from("classes").select("*").eq("term_id", term.id).eq("program", key).eq("is_published", true).returns<AcademyClass[]>(),
         supabase.rpc("class_places", { p_term_id: term.id }),
       ])

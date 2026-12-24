@@ -18,8 +18,10 @@ export type BookingTerm = {
 export type Plan = {
   id: string;
   term_id: string;
-  /** Program key (see src/lib/booking/programs.ts): "kids", "advanced" or a bookable program. */
+  /** First program key (see src/lib/booking/programs.ts): "kids", "advanced" or a bookable program. */
   program: string;
+  /** Every program the plan is for (migration 0022). Use planPrograms() to read it. */
+  programs?: string[] | null;
   name: string;
   description: string | null;
   price_cents: number;
@@ -112,6 +114,12 @@ export function paymentClass(s: BookingPayment) {
 }
 
 /** "1 class a week", "2 classes a week", "1–7 classes a week". */
+/** The programs a plan is for; before migration 0022 only plans.program. */
+export const planPrograms = (p: Pick<Plan, "program" | "programs">): string[] => (p.programs?.length ? p.programs : [p.program]);
+
+/** Whether a plan is only for the invite-only Advanced Squad. */
+export const advancedOnly = (p: Pick<Plan, "program" | "programs">) => planPrograms(p).every((k) => k === "advanced");
+
 export function classesRule(p: Pick<Plan, "classes_per_week" | "max_classes_per_week">) {
   if (p.classes_per_week != null) return `${p.classes_per_week} class${p.classes_per_week === 1 ? "" : "es"} a week`;
   return `Up to ${p.max_classes_per_week ?? 7} classes a week`;

@@ -1,3 +1,4 @@
+import { planPrograms } from "@/lib/booking/types";
 import { getBookingPrograms } from "@/lib/booking/programs";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -108,7 +109,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       <BookingWizard
         term={term}
         programs={programs}
-        plans={(plans ?? []).filter((p) => programs.some((g) => g.key === p.program))}
+        plans={(plans ?? []).filter((p) => planPrograms(p).some((k) => programs.some((g) => g.key === k)))}
         classes={wizardClasses}
         family={children}
         initialChildId={children.some((c) => c.id === child) ? child : undefined}
