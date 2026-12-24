@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
+import { useSignedIn } from "./useSignedIn";
 import { site } from "@/content/site";
 
 export function Header() {
@@ -21,6 +22,9 @@ export function Header() {
 
   // Admin pages only show the logo: staff use the admin menu below it.
   const adminArea = pathname.startsWith("/portal/admin");
+  // Signed-in members get "My account" in place of "Academy login".
+  const signedIn = useSignedIn(pathname);
+  const account = signedIn ? { href: "/portal/account", label: "My account" } : { href: site.links.portal, label: "Academy login" };
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
@@ -54,10 +58,11 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           <Link
-            href={site.links.portal}
-            className="hidden rounded-full border border-white/20 px-4 py-2 font-display text-sm uppercase tracking-wider text-zinc-200 transition-colors hover:border-white hover:text-white xl:inline-block"
+            href={account.href}
+            aria-current={signedIn && isActive(account.href) ? "page" : undefined}
+            className={`hidden rounded-full border px-4 py-2 font-display text-sm uppercase tracking-wider transition-colors xl:inline-block ${signedIn === undefined ? "invisible" : ""} ${signedIn && isActive(account.href) ? "border-white text-white" : "border-white/20 text-zinc-200 hover:border-white hover:text-white"}`}
           >
-            Academy login
+            {account.label}
           </Link>
           <Link
             href={site.links.bookCourt}
@@ -113,10 +118,10 @@ export function Header() {
             <span aria-hidden="true" className="text-brand-300">→</span>
           </Link>
           <Link
-            href={site.links.portal}
+            href={account.href}
             className="mt-8 block rounded-full border border-white/25 py-3 text-center font-display text-lg uppercase tracking-wider text-white"
           >
-            Academy login
+            {account.label}
           </Link>
           <Link
             href={site.links.bookCourt}

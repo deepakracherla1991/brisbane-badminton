@@ -53,7 +53,7 @@ function PlanFields({ plan, weeks, programs, defaultProgram }: { plan?: Plan; we
           {programs.map((p) => (
             <option key={p.key} value={p.key}>
               {p.name}
-              {p.inviteOnly ? " (invite only)" : p.bookable ? "" : " (not bookable)"}
+              {p.inviteOnly ? " (invite only)" : p.assigned && !p.bookable ? " (not bookable)" : ""}
             </option>
           ))}
           {plan && !programs.some((p) => p.key === plan.program) && <option value={plan.program}>{plan.program}</option>}
@@ -98,7 +98,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         <p className="eyebrow mb-2">Admin</p>
         <h1 className="text-4xl font-bold">Plans and prices</h1>
         <p className="mt-2 text-zinc-400">
-          Changes apply to new bookings. Existing bookings keep the price they were booked at. To add a program (e.g. Adults, Little Smashers), tick         <p className="mt-2 text-zinc-400">Changes apply to new bookings. Existing bookings keep the price they were booked at.</p>ldquo;Bookable in the portal        <p className="mt-2 text-zinc-400">Changes apply to new bookings. Existing bookings keep the price they were booked at.</p>rdquo; on it in{" "}
+          Changes apply to new bookings. Existing bookings keep the price they were booked at. To add a program (e.g. Adults, Little Smashers), tick &ldquo;Bookable in the portal&rdquo; on it in{" "}
           <Link href="/portal/admin/programs" className="text-brand-300 hover:text-white">
             Programs
           </Link>
@@ -119,11 +119,11 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           <ActionForm action={saveOneOffPrices} className="mt-4">
             <div className="grid gap-3 sm:grid-cols-3">
               <label className={labelClass}>
-                Trial lesson ( session)
+                Trial lesson ($ per session)
                 <input name="trial_price" type="number" min={0} step="0.01" placeholder="TBC" defaultValue={dollars(oneOff?.trial_price_cents)} className={inputClass} />
               </label>
               <label className={labelClass}>
-                Holiday camp ( week)
+                Holiday camp ($ per week)
                 <input name="camp_week_price" type="number" min={0} step="0.01" placeholder="TBC" defaultValue={dollars(oneOff?.camp_week_price_cents)} className={inputClass} />
               </label>
               <div className="flex items-end">

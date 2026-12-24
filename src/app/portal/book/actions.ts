@@ -11,7 +11,7 @@ import { createCheckout, describeSquareError, isSquareConfigured } from "@/lib/s
 import { sendBookingEmail } from "@/lib/email";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
 import { playerOptions } from "@/content/enrolment";
-import type { Booking } from "@/lib/booking/types";
+import { ageCheckDate, ageOn, brisbaneToday, fitsAge, type Booking } from "@/lib/booking/types";
 
 export type BookingInput = {
   planId: string;
@@ -40,6 +40,16 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
   if (card && !(isSquareConfigured && isAdminClientConfigured)) return { ok: false, error: "Card payments aren't available yet. Please choose bank transfer or PlayOn." };
 
   const supabase = await createClient();
+  // Classes with age limits only take players of that age (on the term start, or today once it has started).
+  const [{ data: player }, { data: limits }] = await Promise.all([
+    supabase.from("students").select("date_of_birth").eq("id", input.studentId).maybeSingle<{ date_of_birth: string | null }>(),
+    supabase.from("classes").select("name, min_age, max_age, terms(starts_on)").in("id", input.classIds).returns<{ name: string; min_age: number | null; max_age: number | null; terms: { starts_on: string } | null }[]>(),
+  ]);
+  for (const c of limits ?? []) {
+    const age = ageOn(player?.date_of_birth, ageCheckDate(c.terms?.starts_on ?? brisbaneToday(), brisbaneToday()));
+    if (!fitsAge(age, c.min_age, c.max_age))
+      return { ok: false, error: `${c.name} is for ages ${c.min_age ?? 0}${c.max_age != null ? `–${c.max_age}` : "+"}. Please choose a class for your child's age.` };
+  }
   const { data: booking, error } = await supabase
     .rpc("create_booking", {
       p_plan_id: input.planId,

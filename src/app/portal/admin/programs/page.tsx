@@ -35,7 +35,7 @@ function ProgramFields({ program }: { program?: AcademyProgram }) {
         <textarea name="summary" required maxLength={300} rows={2} defaultValue={program?.summary} className={inputClass} />
       </label>
       <label className={labelClass}>
-        &ldquo;Explore program&rdquo; button goes to
+        &ldquo;Explore program&rdquo; button goes to <span className="text-zinc-500">(bookable programs open their own booking page instead)</span>
         <input name="href" list="program-links" required maxLength={300} defaultValue={program?.href ?? "/academy/enrol"} className={inputClass} />
       </label>
       <label className={labelClass}>

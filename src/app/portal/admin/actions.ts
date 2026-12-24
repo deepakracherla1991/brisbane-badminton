@@ -1,5 +1,6 @@
 "use server";
 
+import { ensureProgramKey } from "@/lib/booking/programs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +21,8 @@ const isTime = (v: string) => /^\d{2}:\d{2}(:\d{2})?$/.test(v);
 
 function refresh() {
   revalidatePath("/portal", "layout");
+  // Public program pages show plans, prices and classes.
+  revalidatePath("/academy", "layout");
 }
 
 async function notifyPromoted(data: unknown) {
@@ -88,11 +91,16 @@ export async function saveClass(_: FormState, fd: FormData): Promise<FormState> 
   if (invalid) return { error: invalid };
 
   const supabase = await createClient();
+  const { data: current } = id ? await supabase.from("classes").select("program").eq("id", id).maybeSingle<{ program: string }>() : { data: null };
+  if (current?.program !== fields.program) {
+    const keyError = await ensureProgramKey(supabase, fields.program);
+    if (keyError) return { error: keyError };
+  }
   if (!id) {
     const { data, error } = await supabase.from("classes").insert(fields).select("id").single<{ id: string }>();
     if (error || !data) return { error: error?.message ?? "Couldn't create the class." };
     refresh();
-    redirect(`/portal/admin/classes/${data.id}?created=1`);
+    redirect(`/portal/admin?term=${fields.term_id}&created=${data.id}#class-${data.id}`);
   }
 
   const { error } = await supabase.from("classes").update(fields).eq("id", id);

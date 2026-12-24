@@ -1,6 +1,6 @@
 "use server";
 
-import { getBookingPrograms } from "@/lib/booking/programs";
+import { ensureProgramKey, getBookingPrograms } from "@/lib/booking/programs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +23,8 @@ const cents = (v: string) => {
 
 function refresh() {
   revalidatePath("/portal", "layout");
+  // Public program pages show plans, prices and classes.
+  revalidatePath("/academy", "layout");
 }
 
 async function audit(actorId: string, action: string, entity: string, entityId: string, before: unknown, after: unknown, reason?: string) {
@@ -178,7 +180,10 @@ export async function savePlan(_: FormState, fd: FormData): Promise<FormState> {
   const programs = await getBookingPrograms(supabase);
   if (!programs.some((p) => p.key === fields.program)) {
     const { data: current } = id ? await supabase.from("plans").select("program").eq("id", id).maybeSingle<{ program: string }>() : { data: null };
-    if (current?.program !== fields.program) return { error: "Choose a program. To add one, tick \"Bookable in the portal\" on it in Admin → Programs." };
+    if (current?.program !== fields.program) return { error: "Choose a program. Programs are added in Admin → Programs." };
+  } else {
+    const keyError = await ensureProgramKey(supabase, fields.program);
+    if (keyError) return { error: keyError };
   }
   if (!id) {
     const termId = str(fd, "term_id");
@@ -399,4 +404,33 @@ export async function deleteBooking(_: FormState, fd: FormData): Promise<FormSta
   const q = new URLSearchParams({ term: b.term_id, show: "all", deleted: b.reference, email: sent.sent ? "sent" : "failed", to: b.profiles.email });
   if (!sent.sent) q.set("reason", sent.reason.slice(0, 200));
   redirect(`/portal/admin/bookings?${q}`);
+}
+
+// ---------------------------------------------------------------------------
+// Court hire rates (migration 0021)
+// ---------------------------------------------------------------------------
+
+export async function saveCourtRates(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const labels = fd.getAll("label").map((v) => String(v).trim());
+  const prices = fd.getAll("price").map((v) => String(v).trim());
+  const notes = fd.getAll("note").map((v) => String(v).trim());
+  const rates: { label: string; price_cents: number; note: string }[] = [];
+  for (let i = 0; i < labels.length; i++) {
+    // A row with no name and no price is an empty slot.
+    if (!labels[i] && !prices[i]) continue;
+    if (!labels[i]) return { error: `Row ${i + 1}: enter a name, e.g. Off-peak.` };
+    const c = prices[i] ? cents(prices[i]) : Number.NaN;
+    if (Number.isNaN(c) || c < 0) return { error: `${labels[i]}: enter the price per court per hour, e.g. 15.` };
+    if (labels[i].length > 40 || (notes[i] ?? "").length > 80) return { error: `${labels[i]}: keep the name under 40 characters and the times under 80.` };
+    rates.push({ label: labels[i], price_cents: c, note: notes[i] ?? "" });
+  }
+  if (!rates.length) return { error: "Add at least one rate." };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("academy_settings").select("court_rates").eq("id", true).maybeSingle();
+  const { error } = await supabase.from("academy_settings").upsert({ id: true, court_rates: rates, updated_at: new Date().toISOString() });
+  if (error) return { error: /court_rates|academy_settings/.test(error.message) ? "Run supabase/migrations/0021_court_rates.sql in Supabase first, then save again." : error.message };
+  await audit(admin.id, "settings.court_rates", "settings", "academy", before, { court_rates: rates });
+  revalidatePath("/", "layout");
+  return { success: "Saved. The Court hire page shows the new prices." };
 }

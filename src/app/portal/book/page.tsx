@@ -13,9 +13,9 @@ import type { AcademyClass, Student } from "@/lib/portal/types";
 
 export const metadata: Metadata = { title: "Book classes" };
 
-export default async function BookPage({ searchParams }: { searchParams: Promise<{ child?: string }> }) {
-  const profile = await requireParent("/portal/book");
-  const { child } = await searchParams;
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ child?: string; program?: string }> }) {
+  const { child, program } = await searchParams;
+  const profile = await requireParent(program ? `/portal/book?program=${encodeURIComponent(program)}` : "/portal/book");
   const supabase = await createClient();
 
   const { data: term } = await supabase.from("terms").select("*").eq("status", "open").maybeSingle<BookingTerm>();
@@ -36,7 +36,12 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
     );
   }
 
-  const programs = (await getBookingPrograms(supabase)).filter((p) => p.bookable).map((p) => ({ key: p.key, name: p.name }));
+  const allPrograms = (await getBookingPrograms(supabase)).filter((p) => p.bookable);
+  // Opened from a program card (?program=): only that program. Junior Academy Training includes the Advanced Squad.
+  const only = allPrograms.find((p) => p.key === program);
+  const programs = allPrograms
+    .filter((p) => !only || p.key === only.key || (only.key === "kids" && p.key === "advanced"))
+    .map((p) => ({ key: p.key, name: p.name }));
   const [{ data: plans }, { data: classes }, { data: places }, { data: students }] = await Promise.all([
     supabase.from("plans").select("*").eq("term_id", term.id).eq("active", true).order("sort_order").returns<Plan[]>(),
     supabase.from("classes").select("*").eq("term_id", term.id).eq("is_published", true).order("day_of_week").order("start_time").returns<AcademyClass[]>(),
@@ -75,6 +80,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       end: c.end_time,
       coach: c.coach,
       placesLeft: Math.max(0, c.capacity - (p?.enrolled ?? 0)),
+      minAge: c.min_age ?? null,
+      maxAge: c.max_age ?? null,
     };
   });
 
@@ -89,6 +96,14 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
             <span className="text-emerald-300"> Early bird: ${term.early_bird_cents / 100} off eligible plans until {new Date(term.early_bird_deadline + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "long" })}.</span>
           )}
         </p>
+        {only && (
+          <p className="mt-3 inline-flex flex-wrap items-center gap-x-2 rounded-full border border-line px-4 py-1.5 text-sm text-zinc-300">
+            Showing <span className="font-semibold text-white">{only.name}</span> only.
+            <Link href={child ? `/portal/book?child=${child}` : "/portal/book"} className="text-brand-300 hover:text-white">
+              Show all programs
+            </Link>
+          </p>
+        )}
       </div>
       <BookingWizard
         term={term}

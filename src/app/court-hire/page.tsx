@@ -2,11 +2,15 @@ import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import { ButtonLink, CheckList, CtaBand, PageHero, SectionHeading, TodoNote } from "@/components/ui";
 import { site } from "@/content/site";
+import { fromPrice, getCourtRates, ratePrice } from "@/lib/court-rates";
 
-export const metadata: Metadata = {
-  title: "Court hire",
-  description: "Hire a BWF-standard badminton court in Brisbane from $15/hr off-peak. Open 7 days with instant online booking.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const from = fromPrice(await getCourtRates());
+  return {
+    title: "Court hire",
+    description: `Hire a BWF-standard badminton court in Brisbane from ${from}/hr. Open 7 days with instant online booking.`,
+  };
+}
 
 const uses = [
   { title: "Casual games", body: "Book a court with friends any day of the week." },
@@ -16,13 +20,15 @@ const uses = [
 ];
 
 export default async function CourtHirePage() {
-  const img = await getSiteImages();
+  const [img, rates] = await Promise.all([getSiteImages(), getCourtRates()]);
+  const from = fromPrice(rates);
+  const points = site.courtHire.points.map((p) => (/^From \$/.test(p) ? `From ${from}/hr` : p));
   return (
     <>
       <PageHero
         eyebrow="Court hire"
         title="Play more, pay less"
-        intro="Nine BWF-standard courts, Queensland's highest ceilings, open seven days a week. Off-peak court hire starts from $15 an hour."
+        intro={`Nine BWF-standard courts, Queensland's highest ceilings, open seven days a week. Court hire starts from ${from} an hour.`}
         image={img("court-hire.hero")}
       >
         <ButtonLink href={site.links.bookCourt}>Book now</ButtonLink>
@@ -35,13 +41,13 @@ export default async function CourtHirePage() {
             title="Simple, honest pricing"
             intro="Prices are per court, per hour, for up to four players. Weekend and public holiday prices are shown when you book."
           />
-          <ul className="grid gap-5 md:grid-cols-3">
-            {site.courtHire.rates.map((r, i) => (
+          <ul className={`grid gap-5 sm:grid-cols-2 ${rates.length === 4 || rates.length > 6 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+            {rates.map((r, i) => (
               <li key={r.label} className={`card flex flex-col p-7 ${i === 0 ? "border-brand/60 ring-1 ring-brand/30" : ""}`}>
                 <h3 className="text-lg text-zinc-300">{r.label}</h3>
-                <p className="mt-3 font-display text-5xl font-bold text-white">{r.price}</p>
-                <p className="mt-1 text-sm text-zinc-400">{r.unit}</p>
-                <p className="mt-5 border-t border-line pt-4 text-sm text-zinc-300">{r.note}</p>
+                <p className="mt-3 font-display text-5xl font-bold text-white">{ratePrice(r.price_cents)}</p>
+                <p className="mt-1 text-sm text-zinc-400">per court / hour</p>
+                {r.note && <p className="mt-5 border-t border-line pt-4 text-sm text-zinc-300">{r.note}</p>}
               </li>
             ))}
           </ul>
@@ -66,7 +72,7 @@ export default async function CourtHirePage() {
         <div className="container-x grid gap-12 lg:grid-cols-2">
           <div>
             <SectionHeading eyebrow="Why play here" title="Courts built for the game" />
-            <CheckList items={site.courtHire.points} />
+            <CheckList items={points} />
           </div>
           <div>
             <SectionHeading eyebrow="Opening hours" title="Open 7 days" />

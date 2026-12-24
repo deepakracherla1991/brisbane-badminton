@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Award, Building2, ChevronDown, ClipboardList, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react";
 import { ButtonLink, SectionHeading, TodoNote } from "@/components/ui";
-import { coaches, coachesIntro, site } from "@/content/site";
+import { coachesIntro, site } from "@/content/site";
+import { getPublicCoaches } from "@/lib/coaches";
 import { getPublicPrograms } from "@/lib/programs";
 
 // Programs are edited by admins in the portal; refresh at least every 10 minutes.
@@ -46,7 +47,7 @@ const FACILITY_PHOTOS = [
 export default async function AcademyPage() {
   const img = await getSiteImages();
   const { benefits, levels, steps, faqs } = site.academy;
-  const programs = await getPublicPrograms();
+  const [programs, coaches] = await Promise.all([getPublicPrograms(), getPublicCoaches()]);
   const allFaqs = [
     ...faqs,
     {
@@ -202,23 +203,25 @@ export default async function AcademyPage() {
       </section>
 
       {/* Coaches */}
+      {coaches.length > 0 && (
       <section id="coaches" className="section scroll-mt-16">
         <div className="container-x">
           <SectionHeading eyebrow="Coaching team" title="Meet our coaching team" intro={coachesIntro} />
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {coaches.map((c) => (
               <li key={c.name} className="card flex flex-col items-center px-6 py-8 text-center">
-                <div className="relative h-40 w-40 overflow-hidden rounded-full ring-4 ring-brand ring-offset-4 ring-offset-ink-2">
-                  <Image src={c.image} alt={`Coach ${c.name}`} fill sizes="160px" className="object-cover object-top" />
+                <div className="relative h-40 w-40 overflow-hidden rounded-full bg-ink ring-4 ring-brand ring-offset-4 ring-offset-ink-2">
+                  {c.image && <Image src={c.image} alt={`Coach ${c.name}`} fill sizes="160px" className="object-cover object-top" />}
                 </div>
                 <p className="mt-6 font-display text-2xl font-bold uppercase tracking-wide text-white">{c.name}</p>
-                <p className="mt-1 text-sm text-zinc-400">Academy coach</p>
+                <p className="mt-1 text-sm text-zinc-400">{c.role}</p>
+                {c.bio && <p className="mt-4 text-sm leading-relaxed text-zinc-300">{c.bio}</p>}
               </li>
             ))}
           </ul>
-          <TodoNote>Add each coach&apos;s verified qualifications, playing experience and specialisations, and a profile page to link to.</TodoNote>
         </div>
       </section>
+      )}
 
       {/* Facility */}
       <section className="section border-t border-line bg-ink-2">
