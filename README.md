@@ -63,6 +63,8 @@ The program cards on `/academy` are managed in the portal under **Admin → Prog
 
 **Managing accounts.** Admin → Families → **Manage account** edits an account's name and mobile, merges a duplicate account into another (its players, bookings and enrolment forms move across, then the old account and its login are deleted), or deletes an account with no bookings. Admin accounts can't be merged or deleted. "Show all accounts" lists accounts with no players too. Every change is in the audit log. Needs `supabase/migrations/0024_admin_manage_accounts.sql`.
 
+**Pro Shop.** Admin → Pro shop manages the shop: categories with one level of sub-categories (e.g. Racquets → Yonex), and products with up to four photos, brand, description, price, optional sale price, in stock, featured and show-on-website. /pro-shop shows a category menu, featured picks, sorting and an On sale filter; each product has its own page (/pro-shop/<slug>) with a photo gallery and Reserve on WhatsApp / call buttons. There is no online checkout. Until products are added, the old "What we stock" layout shows. Needs `supabase/migrations/0025_pro_shop.sql` (adds starter categories).
+
 ### Website photos (admin)
 
 **Admin → Site images** lists every background and page photo on the website (31 slots, grouped by page; the list is in `src/content/site-images.ts`). Upload a photo (JPG, PNG, WebP or AVIF, up to 10 MB) and click Save; the website updates straight away. Remove the photo and save to go back to the original in `public/images`. Photos are stored in the public Supabase bucket `site-images`. Needs `supabase/migrations/0018_site_images.sql`; until it is run the website uses the original photos. Program card photos are changed in Admin → Programs.
