@@ -17,7 +17,10 @@ import {
   BOOKING_STATUS_LABELS,
   CANCEL_NOTICE_HOURS,
   bookingStatusClass,
+  ageCheckDate,
+  ageOn,
   brisbaneToday,
+  fitsAge,
   classesRule,
   perClassBreakdown,
   paymentClass,
@@ -35,7 +38,7 @@ import type { AcademyClass } from "@/lib/portal/types";
 export const metadata: Metadata = { title: "Manage booking" };
 
 type Detail = Booking & {
-  students: { id: string; full_name: string; level: string | null };
+  students: { id: string; full_name: string; level: string | null; date_of_birth: string | null };
   terms: BookingTerm;
   enrolments: { id: string; status: string; classes: AcademyClass }[];
 };
@@ -48,7 +51,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
   const supabase = await createClient();
   const { data: b } = await supabase
     .from("bookings")
-    .select("*, students(id, full_name, level), terms(*), enrolments(id, status, classes(*))")
+    .select("*, students(id, full_name, level, date_of_birth), terms(*), enrolments(id, status, classes(*))")
     .eq("id", id)
     .eq("parent_id", profile.id)
     .maybeSingle<Detail>();
@@ -98,7 +101,9 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
   const canPayBalance = active && cardEnabled && b.payment_status === "pending" && due > 0;
   const notice = term.cancel_notice_hours ?? CANCEL_NOTICE_HOURS;
   const noticeOk = (date: string, start: string) => sessionStart(date, start).getTime() - now.getTime() >= notice * 3600_000;
-  const suits = (c: AcademyClass) => c.program === program && (!c.invite_only || invited) && (!c.levels?.length || (level != null && c.levels.includes(level)));
+  const age = ageOn(b.students.date_of_birth, ageCheckDate(b.terms.starts_on, brisbaneToday()));
+  const suits = (c: AcademyClass) =>
+    c.program === program && fitsAge(age, c.min_age, c.max_age) && (!c.invite_only || invited) && (!c.levels?.length || (level != null && c.levels.includes(level)));
 
   // Upcoming sessions of this booking's classes.
   const from = today > term.starts_on ? today : term.starts_on;

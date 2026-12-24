@@ -203,3 +203,18 @@ export function termWeeks(term: Pick<BookingTerm, "starts_on" | "ends_on">) {
   const days = (Date.parse(`${term.ends_on}T00:00:00Z`) - Date.parse(`${term.starts_on}T00:00:00Z`)) / 86_400_000;
   return Math.floor(days / 7) + 1;
 }
+
+/** Age in whole years on a date (YYYY-MM-DD). Null without a date of birth. */
+export function ageOn(dob: string | null | undefined, on: string): number | null {
+  if (!dob) return null;
+  const [y, m, d] = dob.split("-").map(Number);
+  const [oy, om, od] = on.split("-").map(Number);
+  return oy - y - (om < m || (om === m && od < d) ? 1 : 0);
+}
+
+/** The date a booking's ages are checked on: the term start, or today once the term has started. */
+export const ageCheckDate = (termStartsOn: string, today: string) => (today > termStartsOn ? today : termStartsOn);
+
+/** Whether a player of this age can join a class with these limits. No date of birth or no limits = yes. */
+export const fitsAge = (age: number | null, minAge: number | null | undefined, maxAge: number | null | undefined) =>
+  age == null || ((minAge == null || age >= minAge) && (maxAge == null || age <= maxAge));

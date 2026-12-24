@@ -80,6 +80,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       end: c.end_time,
       coach: c.coach,
       placesLeft: Math.max(0, c.capacity - (p?.enrolled ?? 0)),
+      minAge: c.min_age ?? null,
+      maxAge: c.max_age ?? null,
     };
   });
 

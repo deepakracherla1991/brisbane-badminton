@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, ChevronLeft, Clock, FileText, Loader2, Lock, Upload, UserRound, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { createBooking, setChildLevel, type BookingResult } from "@/app/portal/book/actions";
-import { classesRule, perClassBreakdown, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { ageCheckDate, ageOn, classesRule, fitsAge, perClassBreakdown, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
 import { dayName, formatPrice, formatTime } from "@/lib/portal/format";
 import { BankDetails } from "@/components/booking/BankDetails";
 import { importantNotes, paymentMethods, playerOptions, uploadLimits } from "@/content/enrolment";
@@ -33,6 +33,8 @@ export type WizardClass = {
   end: string;
   coach: string | null;
   placesLeft: number;
+  minAge: number | null;
+  maxAge: number | null;
 };
 
 type Method = "card" | "bank" | "playon" | "playon-bank";
@@ -85,8 +87,16 @@ export function BookingWizard({
 
   const child = children.find((c) => c.id === childId);
   const plan = plans.find((p) => p.id === planId);
-  // Plans of every bookable program; Advanced Squad only for invited players.
-  const visiblePlans = plans.filter((p) => programs.some((g) => g.key === p.program) && (p.program !== "advanced" || child?.invited));
+  // Age on the term start (or today once it has started), checked against each class's age limits.
+  const childAge = child ? ageOn(child.dob, ageCheckDate(term.starts_on, today)) : null;
+  const ageOk = (c: WizardClass) => fitsAge(childAge, c.minAge, c.maxAge);
+  // Plans of every bookable program that has a class for this player's age; Advanced Squad only for invited players.
+  const visiblePlans = plans.filter(
+    (p) =>
+      programs.some((g) => g.key === p.program) &&
+      (p.program !== "advanced" || child?.invited) &&
+      classes.some((c) => c.program === p.program && ageOk(c) && (!c.inviteOnly || child?.invited)),
+  );
   const planGroups = programs
     .map((g) => ({ ...g, plans: visiblePlans.filter((p) => p.program === g.key) }))
     .filter((g) => g.plans.length);
@@ -96,7 +106,7 @@ export function BookingWizard({
   const eligible = useMemo(() => {
     if (!plan || !child) return [];
     return classes.filter(
-      (c) => c.program === plan.program && (!c.inviteOnly || child.invited) && (c.levels.length === 0 || (child.level != null && c.levels.includes(child.level))),
+      (c) => c.program === plan.program && ageOk(c) && (!c.inviteOnly || child.invited) && (c.levels.length === 0 || (child.level != null && c.levels.includes(child.level))),
     );
   }, [classes, plan, child]);
   const days = DAY_ORDER.filter((d) => eligible.some((c) => c.day === d));
@@ -324,7 +334,7 @@ export function BookingWizard({
           <div>
             <h2 className="text-2xl font-bold">Choose a plan for {child.name}</h2>
             <p className="mt-1 text-sm text-zinc-400">The plan sets how many classes a week {child.name} can book.</p>
-            {!planGroups.length && <p className="mt-5 text-sm text-zinc-400">There are no plans to book right now.</p>}
+            {!planGroups.length && <p className="mt-5 text-sm text-zinc-400">{childAge != null ? `There are no plans for ${child.name} (age ${childAge}) right now. Please contact us and we'll help.` : "There are no plans to book right now."}</p>}
             {planGroups.map((g) => (
             <div key={g.key} className="mt-5">
               {planGroups.length > 1 && <h3 className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-zinc-300">{g.name}</h3>}
