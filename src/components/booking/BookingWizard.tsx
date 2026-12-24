@@ -104,7 +104,13 @@ export function BookingWizard({
       classes.some((c) => planPrograms(p).includes(c.program) && ageOk(c) && (!c.inviteOnly || child?.invited)),
   );
   const planGroups = programs
-    .map((g) => ({ ...g, plans: visiblePlans.filter((p) => planPrograms(p).includes(g.key)) }))
+    // A plan for several programs shows only under the programs this player has classes in
+    // (e.g. a Junior + Adult plan shows under Adult for an adult).
+    .map((g) => ({
+      ...g,
+      plans: visiblePlans.filter((p) => planPrograms(p).includes(g.key)),
+    }))
+    .filter((g) => classes.some((c) => c.program === g.key && ageOk(c) && (!c.inviteOnly || child?.invited)))
     .filter((g) => g.plans.length);
   const price = plan && child ? quote(plan, term, child.position, today) : null;
 
@@ -252,7 +258,7 @@ export function BookingWizard({
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {children.length > 1 && (
             <button type="button" onClick={bookAnother} className="rounded-full bg-brand px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">
-              Book another child
+              Book another player
             </button>
           )}
           <Link href="/portal" className="rounded-full border border-white/25 px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-white/5">
@@ -307,7 +313,7 @@ export function BookingWizard({
         {step === 0 && (
           <div>
             <h2 className="text-2xl font-bold">Who are you booking?</h2>
-            <p className="mt-1 text-sm text-zinc-400">Sibling discounts follow your family order: 2nd child $25 off, 3rd child and more $50 off eligible plans.</p>
+            <p className="mt-1 text-sm text-zinc-400">You can book yourself, your partner or your children. Children under 18 get sibling discounts: 2nd child $25 off, 3rd child and more $50 off eligible plans.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {children.map((c) => (
                 <button
@@ -331,7 +337,7 @@ export function BookingWizard({
               ))}
             </div>
             <Link href="/portal/students" className="mt-4 inline-block text-sm text-brand-300 hover:text-white">
-              + Add another child
+              + Add another player
             </Link>
           </div>
         )}
@@ -635,7 +641,7 @@ export function BookingWizard({
         <p className="mt-1 font-display text-lg font-bold uppercase text-white">{term.name}</p>
         <dl className="mt-4 space-y-3 text-sm">
           <div>
-            <dt className="text-zinc-500">Child</dt>
+            <dt className="text-zinc-500">Player</dt>
             <dd className="text-zinc-200">{child ? `${child.name} (${child.adult ? "adult" : `${ordinal(child.position)} child`})` : "—"}</dd>
           </div>
           <div>

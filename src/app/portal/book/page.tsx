@@ -96,7 +96,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
         <p className="eyebrow mb-2">Book classes</p>
         <h1 className="text-4xl font-bold">{term.name}</h1>
         <p className="mt-2 text-zinc-400">
-          {termDates(term)} · Choose a child, then a plan, then their classes.
+          {termDates(term)} · Choose a player, then a plan, then their classes.
           {term.early_bird_deadline && brisbaneToday() <= term.early_bird_deadline && (
             <span className="text-emerald-300"> Early bird: ${term.early_bird_cents / 100} off eligible plans until {new Date(term.early_bird_deadline + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "long" })}.</span>
           )}
