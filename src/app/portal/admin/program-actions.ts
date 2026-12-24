@@ -88,7 +88,12 @@ export async function deleteProgram(_: FormState, fd: FormData): Promise<FormSta
   if (!row) return { error: "Program not found." };
   if (row.booking_key) {
     const [{ count: plans }, { count: classes }] = await Promise.all([
-      supabase.from("plans").select("id", { count: "exact", head: true }).eq("program", row.booking_key),
+      // Plans list every program they're for (migration 0022); older databases only have plans.program.
+      supabase
+        .from("plans")
+        .select("id", { count: "exact", head: true })
+        .contains("programs", [row.booking_key])
+        .then((r) => (r.error ? supabase.from("plans").select("id", { count: "exact", head: true }).eq("program", row.booking_key) : r)),
       supabase.from("classes").select("id", { count: "exact", head: true }).eq("program", row.booking_key),
     ]);
     if ((plans ?? 0) + (classes ?? 0) > 0)

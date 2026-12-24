@@ -10,7 +10,7 @@ import { formatPrice } from "@/lib/portal/format";
 import { sendBookingDeletedEmail, sendBookingEmail } from "@/lib/email";
 import { sendPlacementEmails } from "@/lib/booking/placements";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
-import type { Booking, Plan, TermStatus } from "@/lib/booking/types";
+import { planPrograms, type Booking, type Plan, type TermStatus } from "@/lib/booking/types";
 import type { FormState } from "@/lib/portal/types";
 import { playerOptions } from "@/content/enrolment";
 
@@ -136,7 +136,9 @@ function planFields(fd: FormData) {
   // Per class: the term price is the price per class × classes in the term (the database recalculates it too).
   const perClass = str(fd, "pricing") === "per_class" ? cents(str(fd, "price_per_class")) : null;
   return {
-    program: str(fd, "program") || "kids",
+    // Ticked programs, in the order shown; the first is also stored as plans.program.
+    programs: [...new Set(fd.getAll("programs").map((v) => String(v).trim()).filter(Boolean))],
+    program: String(fd.getAll("programs")[0] ?? "").trim(),
     name: str(fd, "name").slice(0, 80),
     description: str(fd, "description").slice(0, 300) || null,
     price_per_class_cents: perClass,
@@ -150,7 +152,7 @@ function planFields(fd: FormData) {
     is_main: fd.get("is_main") === "on",
     active: fd.get("active") === "on",
     sort_order: Number.parseInt(str(fd, "sort_order") || "0", 10),
-  } satisfies Omit<Plan, "id" | "term_id">;
+  } satisfies Omit<Plan, "id" | "term_id"> & { programs: string[] };
 }
 
 /** Plain-words error when the per-class pricing migration hasn't been run yet. */
@@ -161,6 +163,7 @@ function planError(message?: string) {
 
 function validatePlan(p: ReturnType<typeof planFields>) {
   if (!p.name) return "Enter a plan name.";
+  if (!p.programs.length) return "Tick at least one program for this plan.";
   if (!(p.lessons > 0 && p.lessons <= 200)) return "Classes in the term must be between 1 and 200.";
   if (p.price_per_class_cents != null && Number.isNaN(p.price_per_class_cents)) return "Enter a valid price per class.";
   if (Number.isNaN(p.price_cents)) return "Enter a valid price.";
@@ -178,25 +181,44 @@ export async function savePlan(_: FormState, fd: FormData): Promise<FormState> {
   if (invalid) return { error: invalid };
   const supabase = await createClient();
   const programs = await getBookingPrograms(supabase);
-  if (!programs.some((p) => p.key === fields.program)) {
-    const { data: current } = id ? await supabase.from("plans").select("program").eq("id", id).maybeSingle<{ program: string }>() : { data: null };
-    if (current?.program !== fields.program) return { error: "Choose a program. Programs are added in Admin → Programs." };
-  } else {
-    const keyError = await ensureProgramKey(supabase, fields.program);
-    if (keyError) return { error: keyError };
+  const { data: current } = id ? await supabase.from("plans").select("*").eq("id", id).maybeSingle<Plan>() : { data: null };
+  const kept = current ? planPrograms(current) : [];
+  for (const key of fields.programs) {
+    if (!programs.some((p) => p.key === key)) {
+      // A program that was deleted can stay on a plan that already had it.
+      if (!kept.includes(key)) return { error: "Choose programs from the list. Programs are added in Admin → Programs." };
+    } else {
+      const keyError = await ensureProgramKey(supabase, key);
+      if (keyError) return { error: keyError };
+    }
   }
+  // Before migration 0022 a plan has a single program.
+  const missingColumn = (m?: string) => !!m && /programs/.test(m) && /column|schema cache/.test(m);
+  const legacy = () => {
+    const { programs: _all, ...rest } = fields;
+    void _all;
+    return rest;
+  };
+  const multiError = "To give a plan more than one program, run supabase/migrations/0022_plan_multiple_programs.sql in Supabase first, then save again.";
   if (!id) {
     const termId = str(fd, "term_id");
-    const { data, error } = await supabase.from("plans").insert({ ...fields, term_id: termId }).select("id").single<{ id: string }>();
+    let { data, error } = await supabase.from("plans").insert({ ...fields, term_id: termId }).select("id").single<{ id: string }>();
+    if (missingColumn(error?.message)) {
+      if (fields.programs.length > 1) return { error: multiError };
+      ({ data, error } = await supabase.from("plans").insert({ ...legacy(), term_id: termId }).select("id").single<{ id: string }>());
+    }
     if (error || !data) return { error: planError(error?.message) ?? "Couldn't add the plan." };
     await audit(admin.id, "plan.create", "plan", data.id, null, fields);
     refresh();
     return { success: `${fields.name} added.` };
   }
-  const { data: before } = await supabase.from("plans").select("*").eq("id", id).single();
-  const { error } = await supabase.from("plans").update(fields).eq("id", id);
+  let { error } = await supabase.from("plans").update(fields).eq("id", id);
+  if (missingColumn(error?.message)) {
+    if (fields.programs.length > 1) return { error: multiError };
+    ({ error } = await supabase.from("plans").update(legacy()).eq("id", id));
+  }
   if (error) return { error: planError(error.message) };
-  await audit(admin.id, "plan.update", "plan", id, before, fields);
+  await audit(admin.id, "plan.update", "plan", id, current, fields);
   refresh();
   return { success: "Saved. Existing bookings keep the price they were booked at." };
 }

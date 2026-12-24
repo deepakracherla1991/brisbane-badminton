@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, ChevronLeft, Clock, FileText, Loader2, Lock, Upload, UserRound, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { createBooking, setChildLevel, type BookingResult } from "@/app/portal/book/actions";
-import { ageCheckDate, ageOn, classesRule, fitsAge, perClassBreakdown, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { advancedOnly, ageCheckDate, ageOn, classesRule, fitsAge, perClassBreakdown, planPrograms, quote, type BookingTerm, type Plan } from "@/lib/booking/types";
 import { dayName, formatPrice, formatTime } from "@/lib/portal/format";
 import { BankDetails } from "@/components/booking/BankDetails";
 import { importantNotes, paymentMethods, playerOptions, uploadLimits } from "@/content/enrolment";
@@ -93,12 +93,12 @@ export function BookingWizard({
   // Plans of every bookable program that has a class for this player's age; Advanced Squad only for invited players.
   const visiblePlans = plans.filter(
     (p) =>
-      programs.some((g) => g.key === p.program) &&
-      (p.program !== "advanced" || child?.invited) &&
-      classes.some((c) => c.program === p.program && ageOk(c) && (!c.inviteOnly || child?.invited)),
+      programs.some((g) => planPrograms(p).includes(g.key)) &&
+      (!advancedOnly(p) || child?.invited) &&
+      classes.some((c) => planPrograms(p).includes(c.program) && ageOk(c) && (!c.inviteOnly || child?.invited)),
   );
   const planGroups = programs
-    .map((g) => ({ ...g, plans: visiblePlans.filter((p) => p.program === g.key) }))
+    .map((g) => ({ ...g, plans: visiblePlans.filter((p) => planPrograms(p).includes(g.key)) }))
     .filter((g) => g.plans.length);
   const price = plan && child ? quote(plan, term, child.position, today) : null;
 
@@ -106,7 +106,7 @@ export function BookingWizard({
   const eligible = useMemo(() => {
     if (!plan || !child) return [];
     return classes.filter(
-      (c) => c.program === plan.program && ageOk(c) && (!c.inviteOnly || child.invited) && (c.levels.length === 0 || (child.level != null && c.levels.includes(child.level))),
+      (c) => planPrograms(plan).includes(c.program) && ageOk(c) && (!c.inviteOnly || child.invited) && (c.levels.length === 0 || (child.level != null && c.levels.includes(child.level))),
     );
   }, [classes, plan, child]);
   const days = DAY_ORDER.filter((d) => eligible.some((c) => c.day === d));
@@ -137,7 +137,7 @@ export function BookingWizard({
     // Keep the classes already picked if they still fit the new plan.
     setSelected((cur) => {
       const limit = p?.classes_per_week ?? p?.max_classes_per_week ?? 7;
-      return cur.filter((cid) => classes.find((c) => c.id === cid)?.program === p?.program).slice(0, limit);
+      return cur.filter((cid) => { const c = classes.find((x) => x.id === cid); return !!p && !!c && planPrograms(p).includes(c.program); }).slice(0, limit);
     });
   }
 
@@ -372,7 +372,7 @@ export function BookingWizard({
             </div>
             </div>
             ))}
-            {!child.invited && plans.some((p) => p.program === "advanced") && (
+            {!child.invited && plans.some((p) => planPrograms(p).includes("advanced")) && (
               <p className="mt-4 text-xs text-zinc-500">The Advanced Squad is invite only. It appears here once a coach has invited {child.name}.</p>
             )}
           </div>

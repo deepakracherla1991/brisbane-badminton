@@ -32,6 +32,7 @@ import {
   type ClassCredit,
   type ClassPlace,
   type Plan,
+  planPrograms,
 } from "@/lib/booking/types";
 import type { AcademyClass } from "@/lib/portal/types";
 
@@ -87,7 +88,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
   const active = ["reserved", "confirmed"].includes(b.status);
   const mine = b.enrolments.filter((e) => e.status === "enrolled").map((e) => e.classes);
   const mineIds = new Set(mine.map((c) => c.id));
-  const program = plan?.program ?? mine[0]?.program ?? "kids";
+  const programs = plan ? planPrograms(plan) : [mine[0]?.program ?? "kids"];
   const invited = !!invite;
   const level = b.students.level;
   const enrolledCount = new Map(((places ?? []) as ClassPlace[]).map((p) => [p.class_id, p.enrolled]));
@@ -103,7 +104,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
   const noticeOk = (date: string, start: string) => sessionStart(date, start).getTime() - now.getTime() >= notice * 3600_000;
   const age = ageOn(b.students.date_of_birth, ageCheckDate(b.terms.starts_on, brisbaneToday()));
   const suits = (c: AcademyClass) =>
-    c.program === program && fitsAge(age, c.min_age, c.max_age) && (!c.invite_only || invited) && (!c.levels?.length || (level != null && c.levels.includes(level)));
+    programs.includes(c.program) && fitsAge(age, c.min_age, c.max_age) && (!c.invite_only || invited) && (!c.levels?.length || (level != null && c.levels.includes(level)));
 
   // Upcoming sessions of this booking's classes.
   const from = today > term.starts_on ? today : term.starts_on;
@@ -138,7 +139,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
   const termOver = term.ends_on < today;
   const canUpgrade = active && !termOver && ["paid", "receipt_uploaded", "part_paid"].includes(b.payment_status);
   const options: UpgradeOption[] = (plans ?? [])
-    .filter((p) => p.program === program && p.price_cents > b.base_cents)
+    .filter((p) => planPrograms(p).some((k) => programs.includes(k)) && p.price_cents > b.base_cents)
     .map((p) => {
       const eb = p.early_bird && (b.early_bird_cents > 0 || (term.early_bird_deadline != null && today <= term.early_bird_deadline)) ? Math.min(term.early_bird_cents, p.price_cents) : 0;
       const sibRaw = p.sibling_discount ? (b.sibling_position === 2 ? term.sibling2_cents : b.sibling_position >= 3 ? term.sibling3_cents : 0) : 0;

@@ -7,11 +7,12 @@ import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/p
 import { saveOneOffPrices, savePlan } from "../booking-actions";
 import { PlanPriceFields } from "@/components/portal/PlanPriceFields";
 import { getBookingPrograms, programName, type BookingProgram } from "@/lib/booking/programs";
-import { TERM_STATUS_LABELS, classesRule, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
+import { TERM_STATUS_LABELS, classesRule, planPrograms, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
 
 export const metadata: Metadata = { title: "Plans" };
 
 function PlanFields({ plan, weeks, programs, defaultProgram }: { plan?: Plan; weeks: number; programs: BookingProgram[]; defaultProgram?: string }) {
+  const chosen = plan ? planPrograms(plan) : [defaultProgram ?? programs[0]?.key ?? "kids"];
   const check = (name: keyof Plan, label: string, def: boolean) => (
     <label className="flex items-center gap-2 text-sm text-zinc-300">
       <input type="checkbox" name={name} defaultChecked={plan ? Boolean(plan[name]) : def} className="h-4 w-4 accent-[#d92027]" /> {label}
@@ -47,18 +48,23 @@ function PlanFields({ plan, weeks, programs, defaultProgram }: { plan?: Plan; we
         Make-ups per term
         <input name="makeup_limit" type="number" min={0} max={10} defaultValue={plan?.makeup_limit ?? 2} className={inputClass} />
       </label>
-      <label className={labelClass}>
-        Program
-        <select name="program" defaultValue={plan?.program ?? defaultProgram ?? "kids"} className={inputClass}>
-          {programs.map((p) => (
-            <option key={p.key} value={p.key}>
+      <fieldset className="sm:col-span-4">
+        <legend className="text-sm text-zinc-300">
+          Programs <span className="text-zinc-500">(tick every program this plan is for; parents can pick classes from any of them)</span>
+        </legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {[...programs, ...chosen.filter((k) => !programs.some((p) => p.key === k)).map((k) => ({ key: k, name: k, inviteOnly: false, assigned: true, bookable: false }))].map((p) => (
+            <label
+              key={p.key}
+              className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-sm text-zinc-300 has-[:checked]:border-brand has-[:checked]:bg-brand/10 has-[:checked]:text-white"
+            >
+              <input type="checkbox" name="programs" value={p.key} defaultChecked={chosen.includes(p.key)} className="h-4 w-4 accent-[#d92027]" />
               {p.name}
-              {p.inviteOnly ? " (invite only)" : p.assigned && !p.bookable ? " (not bookable)" : ""}
-            </option>
+              {p.inviteOnly ? <span className="text-xs text-zinc-500">(invite only)</span> : p.assigned && !p.bookable ? <span className="text-xs text-zinc-500">(not bookable)</span> : null}
+            </label>
           ))}
-          {plan && !programs.some((p) => p.key === plan.program) && <option value={plan.program}>{plan.program}</option>}
-        </select>
-      </label>
+        </div>
+      </fieldset>
       <label className={labelClass}>
         Display order
         <input name="sort_order" type="number" defaultValue={plan?.sort_order ?? 100} className={inputClass} />
@@ -81,9 +87,10 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const term = terms?.find((t) => t.id === termParam) ?? terms?.find((t) => t.status === "open") ?? terms?.[0];
   const { data: plans } = term ? await supabase.from("plans").select("*").eq("term_id", term.id).order("sort_order").returns<Plan[]>() : { data: [] as Plan[] };
   const programs = await getBookingPrograms(supabase);
-  const keys = [...programs.map((p) => p.key), ...(plans ?? []).map((p) => p.program).filter((k) => !programs.some((p) => p.key === k))];
+  // A plan for several programs is listed under each of them.
+  const keys = [...programs.map((p) => p.key), ...(plans ?? []).flatMap(planPrograms).filter((k) => !programs.some((p) => p.key === k))];
   const groups = [...new Set(keys)]
-    .map((key) => ({ key, name: programName(programs, key), bookable: programs.find((p) => p.key === key)?.bookable ?? false, plans: (plans ?? []).filter((p) => p.program === key) }))
+    .map((key) => ({ key, name: programName(programs, key), bookable: programs.find((p) => p.key === key)?.bookable ?? false, plans: (plans ?? []).filter((p) => planPrograms(p).includes(key)) }))
     .filter((g) => g.plans.length || g.bookable);
   const weeks = term ? termWeeks(term) : 10;
   const { data: oneOff, error: oneOffError } = await supabase
@@ -154,7 +161,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                 {g.name}
                 {!g.bookable && <span className="ml-2 align-middle rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-normal text-zinc-400">Not bookable</span>}
               </h2>
-              {!g.plans.length && <p className="text-sm text-zinc-500">No plans yet. Add one below and choose {g.name} as the program.</p>}
+              {!g.plans.length && <p className="text-sm text-zinc-500">No plans yet. Add one below and tick {g.name}.</p>}
           <ul className="space-y-3">
             {g.plans.map((p) => (
               <li key={p.id} className={`card ${p.active ? "" : "opacity-70"}`}>
@@ -164,6 +171,11 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                       <span className="font-display text-lg font-bold uppercase text-white">{p.name}</span>
                       {!p.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Not offered</span>}
                       {p.is_main && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] text-brand-300">Recommended</span>}
+                      {planPrograms(p).length > 1 && (
+                        <span className="ml-2 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-200">
+                          Also in {planPrograms(p).filter((k) => k !== g.key).map((k) => programName(programs, k)).join(", ")}
+                        </span>
+                      )}
                       <span className="block text-sm text-zinc-400">
                         {p.lessons} classes · {classesRule(p)} · {p.makeup_limit ? `${p.makeup_limit} make-ups` : "No make-ups"} ·{" "}
                         {[p.sibling_discount && "sibling", p.early_bird && "early bird"].filter(Boolean).join(" + ") || "no"} discounts
