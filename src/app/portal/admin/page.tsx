@@ -36,9 +36,9 @@ const NEXT_ACTIONS: Record<TermStatus, { status: TermStatus; label: string; conf
   archived: [{ status: "closed", label: "Unarchive" }],
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ term?: string; archived?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ term?: string; archived?: string; created?: string }> }) {
   await requireAdmin();
-  const { term: termParam, archived } = await searchParams;
+  const { term: termParam, archived, created } = await searchParams;
   const supabase = await createClient();
   const { data: allTerms } = await supabase.from("terms").select("*").order("starts_on", { ascending: false }).returns<BookingTerm[]>();
   const terms = (allTerms ?? []).filter((t) => archived || t.status !== "archived" || t.id === termParam);
@@ -104,8 +104,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   );
   const dollars = (c: number) => (c / 100).toFixed(2).replace(/\.00$/, "");
 
+  const createdClass = created ? classes.find((c) => c.id === created) : undefined;
   return (
     <div className="space-y-8">
+      {createdClass && (
+        <p role="status" className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+          Class created: <strong>{createdClass.name}</strong> ({programName(programs, createdClass.program)}, {classTime(createdClass)}). It's highlighted below.{" "}
+          <a href={`#class-${createdClass.id}`} className="underline underline-offset-2 hover:text-white">
+            Show it
+          </a>
+        </p>
+      )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow mb-2">Admin</p>
@@ -309,7 +318,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         const s = stats(c.id);
                         const w = thisWeek(c, s.enrolled);
                         return (
-                          <tr key={c.id} className="align-top hover:bg-white/[0.03]">
+                          <tr key={c.id} id={`class-${c.id}`} className={`scroll-mt-40 align-top hover:bg-white/[0.03] ${c.id === created ? "bg-emerald-500/10" : ""}`}>
                             <td className="px-5 py-3">
                               <details className="group">
                                 <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">

@@ -98,7 +98,7 @@ export async function saveClass(_: FormState, fd: FormData): Promise<FormState> 
     const { data, error } = await supabase.from("classes").insert(fields).select("id").single<{ id: string }>();
     if (error || !data) return { error: error?.message ?? "Couldn't create the class." };
     refresh();
-    redirect(`/portal/admin/classes/${data.id}?created=1`);
+    redirect(`/portal/admin?term=${fields.term_id}&created=${data.id}#class-${data.id}`);
   }
 
   const { error } = await supabase.from("classes").update(fields).eq("id", id);
