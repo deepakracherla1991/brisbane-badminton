@@ -19,6 +19,7 @@ export function ProgramImageField({
   hint = "Landscape photo, at least 1200 × 900 px, under 5 MB. Click Save to publish it.",
   removeText = "Remove photo",
   migration = "0013",
+  name = "image_url",
 }: {
   initial?: string | null;
   /** Public storage bucket to upload to. */
@@ -29,6 +30,8 @@ export function ProgramImageField({
   removeText?: string;
   /** Migration that creates the bucket, for the "not set up" message. */
   migration?: string;
+  /** Form field the photo URL is saved in. */
+  name?: string;
 }) {
   const MAX_BYTES = maxMb * 1024 * 1024;
   const id = useId();
@@ -72,7 +75,7 @@ export function ProgramImageField({
   return (
     <div className="sm:col-span-2">
       <span className="block text-sm text-zinc-300">{label}</span>
-      <input ref={hidden} type="hidden" name="image_url" value={url} />
+      <input ref={hidden} type="hidden" name={name} value={url} />
       <div className="mt-1.5 flex flex-wrap items-center gap-4">
         <div className="relative aspect-[4/3] w-40 overflow-hidden rounded-lg border border-line bg-ink">
           {url ? (

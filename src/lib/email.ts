@@ -266,7 +266,7 @@ export async function sendBookingEmail(b: {
   const details = `Reference: ${s(b.reference)}<br>Term: ${escape(b.termName)}<br>Plan: ${escape(b.planName)}<br>Classes: ${b.classes.map(escape).join("; ")}<br>Amount: ${escape(money)}`;
   const method = paymentMethods.find((m) => m.id === b.paymentMethod)?.label ?? b.paymentMethod;
   const copy = {
-    received: { subject: `Booking received: ${b.childName} – ${b.reference}`, title: "Booking received", lead: `${s(b.childName)}'s place is reserved. We're checking your payment (${escape(method)}) and will confirm shortly.` },
+    received: { subject: `Enrolment received: ${b.childName} – ${b.reference}`, title: "Enrolment received", lead: `${s(b.childName)}'s place is reserved. We're checking your payment (${escape(method)}) and will confirm shortly.` },
     paid: { subject: `Booking confirmed: ${b.childName} – ${b.reference}`, title: "Payment received, you're booked in!", lead: `Thanks! We've received your card payment and ${s(b.childName)} is booked in.` },
     waitlisted: { subject: `Waiting list: ${b.childName} – ${b.reference}`, title: "You're on the waiting list", lead: `A class you chose is full, so ${s(b.childName)} is on the waiting list. No payment is taken until a place is offered and accepted.` },
     approved: { subject: `Payment approved: ${b.childName} – ${b.reference}`, title: "Payment approved, you're booked in!", lead: `We've checked your payment and ${s(b.childName)}'s booking is confirmed.` },
@@ -333,6 +333,25 @@ export async function sendBookingDeletedEmail(d: {
         `If you have any questions, reply to this email or contact us.`,
       ],
       { label: "Go to your dashboard", url: `${d.origin}/portal` },
+    ),
+  );
+}
+
+/** Sent when the academy invites a player to the Advanced Squad (Admin → Families → Squad invite). */
+export async function sendSquadInviteEmail(d: { to: string; parentName: string; playerName: string; bookUrl: string }): Promise<EmailResult> {
+  const s = (v: string) => `<strong>${escape(v)}</strong>`;
+  return send(
+    d.to,
+    `${d.playerName} is invited to the Advanced Squad`,
+    layout(
+      "Advanced Squad invitation",
+      [
+        `Hi ${escape(d.parentName.split(" ")[0] || "there")},`,
+        `Great news: our coaches have invited ${s(d.playerName)} to join the ${s("Advanced Squad")}.`,
+        `The Advanced Squad classes now show for ${escape(d.playerName)} when you book. Go ahead and book a place now, as squad places are limited.`,
+        `If you have any questions, reply to this email or contact us.`,
+      ],
+      { label: "Book the Advanced Squad", url: d.bookUrl },
     ),
   );
 }

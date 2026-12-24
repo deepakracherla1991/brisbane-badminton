@@ -4,29 +4,39 @@ import { requireAdmin } from "@/lib/portal/auth";
 import { ageFromDob } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass } from "@/components/portal/forms";
 import { addStudentNote, updateChildAdmin } from "../booking-actions";
+import { deleteAccount, mergeAccounts, updateAccount } from "../account-actions";
 import { sortFamily } from "@/lib/booking/server";
 import type { Profile, Student } from "@/lib/portal/types";
 import { playerOptions } from "@/content/enrolment";
 
 export const metadata: Metadata = { title: "Families" };
 
-type Parent = Pick<Profile, "id" | "full_name" | "email" | "phone"> & { students: Student[] };
+type Parent = Pick<Profile, "id" | "full_name" | "email" | "phone" | "role"> & { students: Student[]; bookings: { id: string }[] };
 
-export default async function FamiliesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requireAdmin();
-  const { q = "" } = await searchParams;
+export default async function FamiliesPage({ searchParams }: { searchParams: Promise<{ q?: string; all?: string }> }) {
+  const me = await requireAdmin();
+  const { q = "", all } = await searchParams;
   const supabase = await createClient();
   const [{ data: parents }, { data: invites }, { data: notes }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, phone, students(*)").order("full_name").limit(500).returns<Parent[]>(),
+    supabase.from("profiles").select("id, full_name, email, phone, role, students(*), bookings(id)").order("full_name").limit(1000).returns<Parent[]>(),
     supabase.from("squad_invites").select("student_id").returns<{ student_id: string }[]>(),
     supabase.from("student_notes").select("id, student_id, body, created_at, profiles(full_name)").order("created_at", { ascending: false }).limit(2000).returns<{ id: string; student_id: string; body: string; created_at: string; profiles: { full_name: string } | null }[]>(),
   ]);
   const invited = new Set((invites ?? []).map((i) => i.student_id));
   const notesFor = (id: string) => (notes ?? []).filter((n) => n.student_id === id);
   const needle = q.trim().toLowerCase();
+  // Mobile numbers match on digits only, with +61 treated as 0 (so "0433 300 506" finds "+61433300506").
+  const phoneDigits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "").replace(/^61(?=\d{9}$)/, "0");
+  const needleDigits = phoneDigits(needle);
   const families = (parents ?? [])
-    .filter((p) => p.students.length)
-    .filter((p) => !needle || [p.full_name, p.email, ...p.students.map((s) => s.full_name)].some((v) => v.toLowerCase().includes(needle)));
+    // Accounts without players are hidden unless "Show all accounts" is on (e.g. to merge or delete them).
+    .filter((p) => p.students.length || (all && p.role !== "admin"))
+    .filter(
+      (p) =>
+        !needle ||
+        [p.full_name, p.email, ...p.students.map((s) => s.full_name)].some((v) => v.toLowerCase().includes(needle)) ||
+        (needleDigits.length >= 3 && phoneDigits(p.phone).includes(needleDigits)),
+    );
 
   return (
     <div className="space-y-6">
@@ -34,19 +44,103 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
         <div>
           <p className="eyebrow mb-2">Admin</p>
           <h1 className="text-4xl font-bold">Families</h1>
-          <p className="mt-2 text-zinc-400">Set each child's level, invite players to the Advanced Squad, and keep staff notes on each child. Sibling discounts follow the order children were added.</p>
+          <p className="mt-2 text-zinc-400">Set each player's level, invite players to the Advanced Squad and keep staff notes. Use Manage account to edit, merge duplicate accounts or delete an account.</p>
         </div>
         <form>
-          <input name="q" defaultValue={q} placeholder="Search parent or child" className="w-64 rounded-full border border-line bg-ink px-4 py-2 text-sm text-white placeholder:text-zinc-500" />
+          {all && <input type="hidden" name="all" value="1" />}
+          <input name="q" defaultValue={q} placeholder="Search name, email or mobile" className="w-64 rounded-full border border-line bg-ink px-4 py-2 text-sm text-white placeholder:text-zinc-500" />
         </form>
       </div>
+      <p className="-mt-2 text-sm">
+        <a href={`/portal/admin/families?${new URLSearchParams({ ...(q ? { q } : {}), ...(all ? {} : { all: "1" }) })}`} className="text-brand-300 hover:text-white">
+          {all ? "Hide accounts with no players" : "Show all accounts, including ones with no players"}
+        </a>
+      </p>
       <ul className="space-y-4">
         {families.map((p) => (
           <li key={p.id} className="card p-5">
-            <p className="font-bold text-white">{p.full_name}</p>
-            <p className="text-sm text-zinc-400">
-              {p.email} · {p.phone ?? "no mobile"}
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-bold text-white">
+                  {p.full_name || "(no name)"}
+                  {p.role === "admin" && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-normal text-brand-300">Admin</span>}
+                </p>
+                <p className="text-sm text-zinc-400">
+                  {p.email} · {p.phone ?? "no mobile"} · {p.bookings.length} booking{p.bookings.length === 1 ? "" : "s"}
+                </p>
+              </div>
+              <details className="group w-full sm:w-auto">
+                <summary className="cursor-pointer list-none rounded-full border border-line px-4 py-1.5 text-center text-sm text-zinc-300 hover:text-white [&::-webkit-details-marker]:hidden">
+                  <span className="group-open:hidden">Manage account</span>
+                  <span className="hidden group-open:inline">Close</span>
+                </summary>
+                <div className="mt-3 space-y-4 rounded-xl border border-line bg-ink p-4 sm:w-[28rem]">
+                  <ActionForm action={updateAccount} className="grid gap-3 sm:grid-cols-2">
+                    <input type="hidden" name="id" value={p.id} />
+                    <label className="text-xs text-zinc-400">
+                      Name
+                      <input name="full_name" required maxLength={120} defaultValue={p.full_name} className={inputClass} />
+                    </label>
+                    <label className="text-xs text-zinc-400">
+                      Mobile
+                      <input name="phone" maxLength={30} defaultValue={p.phone ?? ""} className={inputClass} />
+                    </label>
+                    <p className="text-xs text-zinc-500 sm:col-span-2">The email is the login, so only the account holder can change it.</p>
+                    <div>
+                      <SubmitButton variant="ghost">Save account</SubmitButton>
+                    </div>
+                  </ActionForm>
+                  {p.role !== "admin" && (
+                    <>
+                      <ActionForm
+                        action={mergeAccounts}
+                        confirm={`Merge ${p.full_name || p.email} into the chosen account? Its players and bookings move across, and this account and its login (${p.email}) are deleted. This can't be undone.`}
+                        className="space-y-2 border-t border-line pt-4"
+                      >
+                        <input type="hidden" name="from" value={p.id} />
+                        <label className="block text-xs text-zinc-400">
+                          Merge into another account <span className="text-zinc-500">(for duplicates: players and bookings move there, this account is deleted)</span>
+                          <select name="into" required defaultValue="" className={inputClass}>
+                            <option value="" disabled>
+                              Choose the account to keep
+                            </option>
+                            {(parents ?? [])
+                              .filter((o) => o.id !== p.id)
+                              .map((o) => (
+                                <option key={o.id} value={o.id}>
+                                  {o.full_name || "(no name)"} · {o.email}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <SubmitButton variant="ghost" pendingText="Merging…">
+                          Merge accounts
+                        </SubmitButton>
+                      </ActionForm>
+                      {p.id !== me.id && (
+                        <ActionForm
+                          action={deleteAccount}
+                          confirm={`Delete ${p.full_name || p.email}'s account (${p.email})? Their login and ${p.students.length} player${p.students.length === 1 ? "" : "s"} are removed. This can't be undone.`}
+                          className="space-y-2 border-t border-line pt-4"
+                        >
+                          <input type="hidden" name="id" value={p.id} />
+                          <p className="text-xs text-zinc-500">
+                            {p.bookings.length
+                              ? "This account has bookings, so it can't be deleted. Delete the bookings first, or merge it into another account to keep them."
+                              : "Deletes the login, the account and its players."}
+                          </p>
+                          {!p.bookings.length && (
+                            <SubmitButton variant="danger" pendingText="Deleting…">
+                              Delete account
+                            </SubmitButton>
+                          )}
+                        </ActionForm>
+                      )}
+                    </>
+                  )}
+                </div>
+              </details>
+            </div>
             <ul className="mt-4 space-y-3">
               {sortFamily(p.students.filter((s) => s.active !== false)).map((s, i) => (
                 <li key={s.id} className="rounded-xl border border-line p-4">
