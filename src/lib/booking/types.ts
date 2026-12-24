@@ -221,6 +221,28 @@ export function ageOn(dob: string | null | undefined, on: string): number | null
 }
 
 /** The date a booking's ages are checked on: the term start, or today once the term has started. */
+/** Players this age or older are adults: shown as "Adult" and left out of the sibling order. */
+export const ADULT_AGE = 18;
+
+/**
+ * Each player's place in the family: adults are marked as such; children are numbered 1st, 2nd, 3rd… among
+ * the children only (matches public.sibling_position, migration 0023). The list must already be in family order.
+ */
+export function familyPlaces<T extends { id: string; date_of_birth?: string | null }>(list: T[], today: string) {
+  let n = 0;
+  return new Map(
+    list.map((s) => {
+      const age = ageOn(s.date_of_birth, today);
+      const adult = age != null && age >= ADULT_AGE;
+      return [s.id, { adult, age, position: adult ? 1 : ++n }] as const;
+    }),
+  );
+}
+
+/** "Adult", or "1st child", "2nd child"… */
+export const placeLabel = (p: { adult: boolean; position: number } | undefined) =>
+  !p ? "" : p.adult ? "Adult" : `${p.position === 1 ? "1st" : p.position === 2 ? "2nd" : p.position === 3 ? "3rd" : `${p.position}th`} child`;
+
 export const ageCheckDate = (termStartsOn: string, today: string) => (today > termStartsOn ? today : termStartsOn);
 
 /** Whether a player of this age can join a class with these limits. No date of birth or no limits = yes. */

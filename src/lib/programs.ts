@@ -5,6 +5,9 @@ import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/c
 /** A row of public.academy_programs (migration 0013). */
 export type AcademyProgram = {
   id: string;
+  /** Age limits (migration 0023); empty = any age. */
+  min_age?: number | null;
+  max_age?: number | null;
   slug: string;
   name: string;
   audience: string;

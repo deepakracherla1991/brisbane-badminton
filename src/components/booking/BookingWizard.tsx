@@ -17,6 +17,8 @@ export type WizardChild = {
   dob: string | null;
   level: string | null;
   position: number;
+  /** 18 or over: shown as "Adult", no sibling discount. */
+  adult?: boolean;
   invited: boolean;
   bookedClassIds: string[];
 };
@@ -40,7 +42,7 @@ export type WizardClass = {
 type Method = "card" | "bank" | "playon" | "playon-bank";
 type UploadItem = { key: string; name: string; path?: string; status: "uploading" | "done" | "error"; error?: string };
 
-const STEPS = ["Child", "Plan", "Classes", "Review & pay"];
+const STEPS = ["Player", "Plan", "Classes", "Review & pay"];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
@@ -55,10 +57,13 @@ export function BookingWizard({
   today,
   hasPhone,
   programs,
+  programAges = {},
 }: {
   term: BookingTerm;
   /** Bookable programs in display order; plans are grouped under them. */
   programs: { key: string; name: string }[];
+  /** Age limits per program key (Admin → Programs). */
+  programAges?: Record<string, { min: number | null; max: number | null }>;
   plans: Plan[];
   classes: WizardClass[];
   family: WizardChild[];
@@ -89,7 +94,8 @@ export function BookingWizard({
   const plan = plans.find((p) => p.id === planId);
   // Age on the term start (or today once it has started), checked against each class's age limits.
   const childAge = child ? ageOn(child.dob, ageCheckDate(term.starts_on, today)) : null;
-  const ageOk = (c: WizardClass) => fitsAge(childAge, c.minAge, c.maxAge);
+  // Both the class's and its program's age limits must fit.
+  const ageOk = (c: WizardClass) => fitsAge(childAge, c.minAge, c.maxAge) && fitsAge(childAge, programAges[c.program]?.min, programAges[c.program]?.max);
   // Plans of every bookable program that has a class for this player's age; Advanced Squad only for invited players.
   const visiblePlans = plans.filter(
     (p) =>
@@ -317,7 +323,7 @@ export function BookingWizard({
                   <span className="min-w-0">
                     <span className="block font-semibold text-white">{c.name}</span>
                     <span className="block text-xs text-zinc-400">
-                      {ordinal(c.position)} child · {c.level ?? "Level not set"}
+                      {c.adult ? "Adult" : `${ordinal(c.position)} child`} · {c.level ?? "Level not set"}
                       {c.invited && " · Squad invite"}
                     </span>
                   </span>
@@ -630,7 +636,7 @@ export function BookingWizard({
         <dl className="mt-4 space-y-3 text-sm">
           <div>
             <dt className="text-zinc-500">Child</dt>
-            <dd className="text-zinc-200">{child ? `${child.name} (${ordinal(child.position)} child)` : "—"}</dd>
+            <dd className="text-zinc-200">{child ? `${child.name} (${child.adult ? "adult" : `${ordinal(child.position)} child`})` : "—"}</dd>
           </div>
           <div>
             <dt className="text-zinc-500">Plan</dt>

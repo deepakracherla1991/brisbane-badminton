@@ -59,6 +59,8 @@ The program cards on `/academy` are managed in the portal under **Admin → Prog
 
 **Plans for several programs.** In **Admin → Plans** each plan has a checkbox per program; a plan can be for several (e.g. Junior Academy Training and Adults), and parents can then pick classes from any of them. Needs `supabase/migrations/0022_plan_multiple_programs.sql`, which also updates the booking checks in the database; until it is run a plan can have one program.
 
+**Program ages and adults.** Admin → Programs can set a minimum and maximum age per program; parents only see a program's plans and classes for players of that age, and the server checks it too. Players aged 18 or over are shown as "Adult" and are left out of the sibling order, so they don't get or shift sibling discounts. Needs `supabase/migrations/0023_program_ages_adults.sql`.
+
 ### Website photos (admin)
 
 **Admin → Site images** lists every background and page photo on the website (31 slots, grouped by page; the list is in `src/content/site-images.ts`). Upload a photo (JPG, PNG, WebP or AVIF, up to 10 MB) and click Save; the website updates straight away. Remove the photo and save to go back to the original in `public/images`. Photos are stored in the public Supabase bucket `site-images`. Needs `supabase/migrations/0018_site_images.sql`; until it is run the website uses the original photos. Program card photos are changed in Admin → Programs.

@@ -12,6 +12,7 @@ import { sendBookingEmail } from "@/lib/email";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
 import { playerOptions } from "@/content/enrolment";
 import { ageCheckDate, ageOn, brisbaneToday, fitsAge, type Booking } from "@/lib/booking/types";
+import { getBookingPrograms } from "@/lib/booking/programs";
 
 export type BookingInput = {
   planId: string;
@@ -41,14 +42,24 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
 
   const supabase = await createClient();
   // Classes with age limits only take players of that age (on the term start, or today once it has started).
-  const [{ data: player }, { data: limits }] = await Promise.all([
+  // Programs can have age limits too (Admin → Programs).
+  const [{ data: player }, { data: limits }, programs] = await Promise.all([
     supabase.from("students").select("date_of_birth").eq("id", input.studentId).maybeSingle<{ date_of_birth: string | null }>(),
-    supabase.from("classes").select("name, min_age, max_age, terms(starts_on)").in("id", input.classIds).returns<{ name: string; min_age: number | null; max_age: number | null; terms: { starts_on: string } | null }[]>(),
+    supabase
+      .from("classes")
+      .select("name, program, min_age, max_age, terms(starts_on)")
+      .in("id", input.classIds)
+      .returns<{ name: string; program: string; min_age: number | null; max_age: number | null; terms: { starts_on: string } | null }[]>(),
+    getBookingPrograms(supabase),
   ]);
+  const ages = (min: number | null | undefined, max: number | null | undefined) => (max != null ? `${min ?? 0}–${max}` : `${min ?? 0}+`);
   for (const c of limits ?? []) {
     const age = ageOn(player?.date_of_birth, ageCheckDate(c.terms?.starts_on ?? brisbaneToday(), brisbaneToday()));
     if (!fitsAge(age, c.min_age, c.max_age))
-      return { ok: false, error: `${c.name} is for ages ${c.min_age ?? 0}${c.max_age != null ? `–${c.max_age}` : "+"}. Please choose a class for your child's age.` };
+      return { ok: false, error: `${c.name} is for ages ${ages(c.min_age, c.max_age)}. Please choose a class for this player's age.` };
+    const prog = programs.find((p) => p.key === c.program);
+    if (prog && !fitsAge(age, prog.minAge, prog.maxAge))
+      return { ok: false, error: `${prog.name} is for ages ${ages(prog.minAge, prog.maxAge)}. Please choose a program for this player's age.` };
   }
   const { data: booking, error } = await supabase
     .rpc("create_booking", {
