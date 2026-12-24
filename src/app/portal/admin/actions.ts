@@ -21,6 +21,8 @@ const isTime = (v: string) => /^\d{2}:\d{2}(:\d{2})?$/.test(v);
 
 function refresh() {
   revalidatePath("/portal", "layout");
+  // Public program pages show plans, prices and classes.
+  revalidatePath("/academy", "layout");
 }
 
 async function notifyPromoted(data: unknown) {

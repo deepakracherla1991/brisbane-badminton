@@ -41,8 +41,8 @@ export async function getPublicPrograms(): Promise<Program[]> {
       name: p.name,
       audience: p.audience,
       summary: p.summary,
-      // Bookable programs open the booking page with only their plans and classes.
-      href: p.booking_key && p.bookable ? `/portal/book?program=${encodeURIComponent(p.booking_key)}` : p.href || "/contact",
+      // Bookable programs open their public page (plans, prices, classes); booking from there asks to log in.
+      href: p.booking_key && p.bookable ? `/academy/programs/${p.slug}` : p.href || "/contact",
       image: p.image_url || undefined,
       points: [],
     }));

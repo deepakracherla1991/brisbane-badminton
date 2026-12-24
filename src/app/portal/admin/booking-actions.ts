@@ -23,6 +23,8 @@ const cents = (v: string) => {
 
 function refresh() {
   revalidatePath("/portal", "layout");
+  // Public program pages show plans, prices and classes.
+  revalidatePath("/academy", "layout");
 }
 
 async function audit(actorId: string, action: string, entity: string, entityId: string, before: unknown, after: unknown, reason?: string) {
