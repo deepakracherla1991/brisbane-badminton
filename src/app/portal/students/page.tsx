@@ -73,7 +73,7 @@ export default async function StudentsPage() {
               );
             })
           ) : (
-            <li className="card p-6 text-zinc-400">No players yet. Add yourself or your first child using the form.</li>
+            <li className="card p-6 text-zinc-400">No players yet. Add yourself, your partner or your children using the form.</li>
           )}
         </ul>
       </section>
@@ -81,6 +81,10 @@ export default async function StudentsPage() {
       <section className="lg:pt-24">
         <div className="card p-6">
           <h2 className="text-2xl font-bold">Add a player</h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            Add everyone you&apos;ll book for: yourself, your partner or your children. Use their own name and date of birth; players aged 18 or over
+            see the adult programs.
+          </p>
           <ActionForm action={addStudent} resetOnSuccess className="mt-5">
             <StudentFields />
             <div className="mt-4">
