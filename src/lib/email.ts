@@ -336,3 +336,22 @@ export async function sendBookingDeletedEmail(d: {
     ),
   );
 }
+
+/** Sent when the academy invites a player to the Advanced Squad (Admin → Families → Squad invite). */
+export async function sendSquadInviteEmail(d: { to: string; parentName: string; playerName: string; bookUrl: string }): Promise<EmailResult> {
+  const s = (v: string) => `<strong>${escape(v)}</strong>`;
+  return send(
+    d.to,
+    `${d.playerName} is invited to the Advanced Squad`,
+    layout(
+      "Advanced Squad invitation",
+      [
+        `Hi ${escape(d.parentName.split(" ")[0] || "there")},`,
+        `Great news: our coaches have invited ${s(d.playerName)} to join the ${s("Advanced Squad")}.`,
+        `The Advanced Squad classes now show for ${escape(d.playerName)} when you book. Go ahead and book a place now, as squad places are limited.`,
+        `If you have any questions, reply to this email or contact us.`,
+      ],
+      { label: "Book the Advanced Squad", url: d.bookUrl },
+    ),
+  );
+}

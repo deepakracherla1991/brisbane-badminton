@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { getOrigin } from "@/lib/portal/origin";
 import { formatPrice } from "@/lib/portal/format";
-import { sendBookingDeletedEmail, sendBookingEmail } from "@/lib/email";
+import { sendBookingDeletedEmail, sendBookingEmail, sendSquadInviteEmail } from "@/lib/email";
 import { sendPlacementEmails } from "@/lib/booking/placements";
 import { classLabel, type BookingClass } from "@/lib/booking/server";
 import { planPrograms, type Booking, type Plan, type TermStatus } from "@/lib/booking/types";
@@ -350,12 +350,31 @@ export async function updateChildAdmin(_: FormState, fd: FormData): Promise<Form
     const { error } = await supabase.from("students").update({ level, photo_consent: consent }).eq("id", id);
     if (error) return { error: error.message };
   }
-  if (invited && !invite) await supabase.from("squad_invites").insert({ student_id: id, invited_by: admin.id });
+  // A new invite emails the parent so they can book the Advanced Squad straight away.
+  let inviteNote = "";
+  if (invited && !invite) {
+    const { error: inviteError } = await supabase.from("squad_invites").insert({ student_id: id, invited_by: admin.id });
+    if (inviteError) return { error: inviteError.message };
+    const { data: player } = await supabase
+      .from("students")
+      .select("full_name, profiles(full_name, email)")
+      .eq("id", id)
+      .maybeSingle<{ full_name: string; profiles: { full_name: string; email: string } | null }>();
+    if (player?.profiles?.email) {
+      const sent = await sendSquadInviteEmail({
+        to: player.profiles.email,
+        parentName: player.profiles.full_name,
+        playerName: player.full_name,
+        bookUrl: `${await getOrigin()}/portal/book?child=${id}&program=advanced`,
+      });
+      inviteNote = sent.sent ? ` Invite email sent to ${player.profiles.email}.` : ` The invite is saved, but the email wasn't sent (${sent.reason}).`;
+    }
+  }
   if (!invited && invite) await supabase.from("squad_invites").delete().eq("student_id", id);
   if (invited !== !!invite || changed)
     await audit(admin.id, "child.update", "student", id, { ...before, squad_invite: !!invite }, { level, photo_consent: consent, squad_invite: invited });
   refresh();
-  return { success: "Saved." };
+  return { success: `Saved.${inviteNote}` };
 }
 
 // ---------------------------------------------------------------------------
