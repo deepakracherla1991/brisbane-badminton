@@ -4,50 +4,46 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
-import { categoryTree, shopPrice, type ShopCategory, type ShopProduct } from "@/lib/shop";
+import { MAX_CATEGORY_DEPTH, categoryTree, descendantIds, flattenTree, pathLabel, shopPrice, type CategoryNode, type ShopCategory, type ShopProduct } from "@/lib/shop";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
 import { ProgramImageField } from "@/components/portal/ProgramImageField";
 import { deleteShopCategory, deleteShopProduct, saveShopCategory, saveShopProduct } from "../shop-actions";
 
 export const metadata: Metadata = { title: "Pro shop" };
 
-type Tree = ReturnType<typeof categoryTree>;
-
-function CategoryOptions({ tree }: { tree: Tree }) {
+/** Every category, labelled with its full path (Racquets → Yonex → Astrox). */
+function CategoryOptions({ flat, all }: { flat: CategoryNode[]; all: ShopCategory[] }) {
   return (
     <>
-      {tree.map((c) => (
-        <optgroup key={c.id} label={c.name}>
-          <option value={c.id}>{c.name} (all)</option>
-          {c.children.map((s) => (
-            <option key={s.id} value={s.id}>
-              {c.name} → {s.name}
-            </option>
-          ))}
-        </optgroup>
+      {flat.map((c) => (
+        <option key={c.id} value={c.id}>
+          {pathLabel(all, c.id)}
+        </option>
       ))}
     </>
   );
 }
 
-function CategoryFields({ category, tree }: { category?: ShopCategory; tree: Tree }) {
+function CategoryFields({ category, flat, all }: { category?: CategoryNode; flat: CategoryNode[]; all: ShopCategory[] }) {
+  // A category can go inside any category that leaves room for its own sub-categories, and not inside itself.
+  const height = (c?: CategoryNode): number => (c ? Math.max(0, ...c.children.map((x) => 1 + height(x))) : 0);
+  const own = category ? descendantIds(all, category.id) : [];
+  const parents = flat.filter((c) => !own.includes(c.id) && c.depth + 1 + height(category) <= MAX_CATEGORY_DEPTH);
   return (
     <div className="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
       <label className={labelClass}>
         Name <span className="text-brand-300">*</span>
-        <input name="name" required maxLength={60} defaultValue={category?.name} placeholder="e.g. Racquets or Yonex" className={inputClass} />
+        <input name="name" required maxLength={60} defaultValue={category?.name} placeholder="e.g. Racquets, Yonex or Astrox" className={inputClass} />
       </label>
       <label className={labelClass}>
         Inside
         <select name="parent_id" defaultValue={category?.parent_id ?? ""} className={inputClass}>
           <option value="">— Main category —</option>
-          {tree
-            .filter((c) => c.id !== category?.id)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                Sub-category of {c.name}
-              </option>
-            ))}
+          {parents.map((c) => (
+            <option key={c.id} value={c.id}>
+              Inside {pathLabel(all, c.id)}
+            </option>
+          ))}
         </select>
       </label>
       <label className={labelClass}>
@@ -61,11 +57,18 @@ function CategoryFields({ category, tree }: { category?: ShopCategory; tree: Tre
       <label className="flex items-center gap-2 self-end pb-2 text-sm text-zinc-300">
         <input type="checkbox" name="active" defaultChecked={category ? category.active : true} className="h-4 w-4 accent-[#d92027]" /> Show on website
       </label>
+      <div className="sm:col-span-3 sm:max-w-xs">
+        <ProgramImageField
+          initial={category?.image_url}
+          label="Category picture (optional)"
+          hint="Shown on the shop's category tiles. A product on a plain background works best. If empty, a product photo is used."
+        />
+      </div>
     </div>
   );
 }
 
-function ProductFields({ product, tree, defaultCategory }: { product?: ShopProduct; tree: Tree; defaultCategory?: string }) {
+function ProductFields({ product, flat, all, defaultCategory }: { product?: ShopProduct; flat: CategoryNode[]; all: ShopCategory[]; defaultCategory?: string }) {
   const img = (i: number) => product?.images[i] ?? null;
   return (
     <div className="grid gap-4 sm:grid-cols-4">
@@ -81,7 +84,7 @@ function ProductFields({ product, tree, defaultCategory }: { product?: ShopProdu
         Category
         <select name="category_id" defaultValue={product?.category_id ?? defaultCategory ?? ""} className={inputClass}>
           <option value="">— No category —</option>
-          <CategoryOptions tree={tree} />
+          <CategoryOptions flat={flat} all={all} />
         </select>
       </label>
       <label className={labelClass}>
@@ -134,21 +137,17 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
     supabase.from("shop_categories").select("*").order("sort_order").returns<ShopCategory[]>(),
     supabase.from("shop_products").select("*").order("sort_order").order("name").returns<ShopProduct[]>(),
   ]);
-  const tree = categoryTree(categories ?? []);
-  const catName = (id: string | null) => {
-    const c = (categories ?? []).find((x) => x.id === id);
-    const p = c?.parent_id ? (categories ?? []).find((x) => x.id === c.parent_id) : null;
-    return c ? (p ? `${p.name} → ${c.name}` : c.name) : "No category";
-  };
-  const inCat = (p: ShopProduct) => {
-    if (!cat) return true;
-    if (cat === "none") return !p.category_id;
-    const c = (categories ?? []).find((x) => x.id === p.category_id);
-    return p.category_id === cat || c?.parent_id === cat;
-  };
+  const all = categories ?? [];
+  const flat = flattenTree(categoryTree(all));
+  const catName = (id: string | null) => pathLabel(all, id) || "No category";
+  const catIds = cat && cat !== "none" ? descendantIds(all, cat) : null;
+  const inCat = (p: ShopProduct) => (!cat ? true : cat === "none" ? !p.category_id : !!p.category_id && catIds!.includes(p.category_id));
   const needle = q.trim().toLowerCase();
   const shown = (products ?? []).filter(inCat).filter((p) => !needle || [p.name, p.brand ?? ""].some((v) => v.toLowerCase().includes(needle)));
-  const count = (id: string) => (products ?? []).filter((p) => p.category_id === id || (categories ?? []).find((c) => c.id === p.category_id)?.parent_id === id).length;
+  const count = (id: string) => {
+    const ids = descendantIds(all, id);
+    return (products ?? []).filter((p) => p.category_id && ids.includes(p.category_id)).length;
+  };
 
   return (
     <div className="space-y-8">
@@ -179,16 +178,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
               <form className="flex flex-wrap gap-2">
                 <select name="cat" defaultValue={cat} className="rounded-full border border-line bg-ink px-4 py-2 text-sm text-white">
                   <option value="">All categories</option>
-                  {tree.map((c) => (
-                    <optgroup key={c.id} label={c.name}>
-                      <option value={c.id}>{c.name} (all)</option>
-                      {c.children.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
+                  <CategoryOptions flat={flat} all={all} />
                   <option value="none">No category</option>
                 </select>
                 <input name="q" defaultValue={q} placeholder="Search name or brand" className="w-52 rounded-full border border-line bg-ink px-4 py-2 text-sm text-white placeholder:text-zinc-500" />
@@ -229,7 +219,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                     <div className="space-y-4 border-t border-line p-5">
                       <ActionForm action={saveShopProduct}>
                         <input type="hidden" name="id" value={p.id} />
-                        <ProductFields product={p} tree={tree} />
+                        <ProductFields product={p} flat={flat} all={all} />
                         <div className="mt-4 flex flex-wrap items-center gap-4">
                           <SubmitButton>Save product</SubmitButton>
                           <Link href={`/pro-shop/${p.slug}`} target="_blank" className="text-sm text-brand-300 hover:text-white">
@@ -253,7 +243,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
               <h3 className="text-xl font-bold">Add a product</h3>
               <p className="mt-1 text-sm text-zinc-400">Upload photos, fill in the details and click Add product.</p>
               <ActionForm action={saveShopProduct} resetOnSuccess className="mt-4">
-                <ProductFields tree={tree} defaultCategory={cat && cat !== "none" ? cat : undefined} />
+                <ProductFields flat={flat} all={all} defaultCategory={cat && cat !== "none" ? cat : undefined} />
                 <div className="mt-4">
                   <SubmitButton>Add product</SubmitButton>
                 </div>
@@ -265,16 +255,18 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
           <section className="space-y-4">
             <div>
               <h2 className="text-2xl font-bold">Categories</h2>
-              <p className="mt-1 text-sm text-zinc-400">Main categories show as the shop menu; sub-categories (e.g. brands) show inside them.</p>
+              <p className="mt-1 text-sm text-zinc-400">
+                Main categories show as the shop menu and picture tiles. Each can have sub-categories, and those can have their own, up to {MAX_CATEGORY_DEPTH} levels (e.g. Racquets → Yonex → Astrox).
+              </p>
             </div>
             <ul className="space-y-2">
-              {tree.flatMap((c) => [c, ...c.children]).map((c) => (
-                <li key={c.id} className={`card ${c.parent_id ? "ml-6 sm:ml-10" : ""} ${c.active ? "" : "opacity-70"}`}>
+              {flat.map((c) => (
+                <li key={c.id} className={`card ${c.depth === 2 ? "ml-6 sm:ml-10" : c.depth >= 3 ? "ml-12 sm:ml-20" : ""} ${c.active ? "" : "opacity-70"}`}>
                   <details>
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                       <span className="text-white">
-                        {c.parent_id ? "↳ " : ""}
-                        <span className={c.parent_id ? "" : "font-semibold"}>{c.name}</span>
+                        {c.depth > 1 ? "↳ " : ""}
+                        <span className={c.depth > 1 ? "" : "font-semibold"}>{c.name}</span>
                         {!c.active && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400">Hidden</span>}
                       </span>
                       <span className="text-sm text-zinc-500">
@@ -284,12 +276,12 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                     <div className="space-y-3 border-t border-line p-4">
                       <ActionForm action={saveShopCategory}>
                         <input type="hidden" name="id" value={c.id} />
-                        <CategoryFields category={c} tree={tree} />
+                        <CategoryFields category={c} flat={flat} all={all} />
                         <div className="mt-3">
                           <SubmitButton variant="ghost">Save category</SubmitButton>
                         </div>
                       </ActionForm>
-                      <ActionForm action={deleteShopCategory} confirm={`Delete ${c.name}${c.parent_id ? "" : " and its sub-categories"}?`}>
+                      <ActionForm action={deleteShopCategory} confirm={`Delete ${c.name}${c.children.length ? " and its sub-categories" : ""}?`}>
                         <input type="hidden" name="id" value={c.id} />
                         <SubmitButton variant="danger" pendingText="Deleting…">
                           Delete category
@@ -303,7 +295,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
             <div className="card p-5">
               <h3 className="text-lg font-bold">Add a category or sub-category</h3>
               <ActionForm action={saveShopCategory} resetOnSuccess className="mt-3">
-                <CategoryFields tree={tree} />
+                <CategoryFields flat={flat} all={all} />
                 <div className="mt-3">
                   <SubmitButton>Add category</SubmitButton>
                 </div>

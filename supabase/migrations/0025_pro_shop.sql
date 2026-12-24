@@ -1,6 +1,6 @@
 -- Brisbane Badminton — Pro Shop products managed by admins (migration 0025)
 --
--- Admin → Pro shop manages categories (with sub-categories, e.g. Racquets → Yonex) and products
+-- Admin → Pro shop manages categories, up to three levels (e.g. Racquets → Yonex → Astrox), and products
 -- (photos, brand, description, price, sale price, in stock). /pro-shop lists them by category and
 -- each product has its own page. Photos upload to the public 'program-images' bucket (migration 0013).
 -- Adds a starter set of categories the first time. Run after 0024. Safe to run more than once.
@@ -37,6 +37,10 @@ create table if not exists public.shop_products (
   check (sale_price_cents is null or sale_price_cents < price_cents)
 );
 
+-- Category picture, shown on the shop's category tiles.
+alter table public.shop_categories add column if not exists image_url text
+  check (image_url is null or image_url ~ '^(/|https://)');
+
 create index if not exists shop_products_category_idx on public.shop_products (category_id);
 
 alter table public.shop_categories enable row level security;
@@ -61,6 +65,7 @@ do $$
 declare
   v_racquets uuid;
   v_shuttles uuid;
+  v_yonex uuid;
 begin
   if exists (select 1 from public.shop_categories) then return; end if;
   insert into public.shop_categories (name, slug, sort_order) values ('Racquets', 'racquets', 10) returning id into v_racquets;
@@ -68,7 +73,9 @@ begin
   insert into public.shop_categories (name, slug, sort_order) values
     ('Shoes', 'shoes', 30), ('Bags', 'bags', 40), ('Strings', 'strings', 50),
     ('Grips & overgrips', 'grips', 60), ('Apparel', 'apparel', 70), ('Accessories', 'accessories', 80);
+  insert into public.shop_categories (parent_id, name, slug, sort_order) values (v_racquets, 'Yonex', 'racquets-yonex', 10) returning id into v_yonex;
   insert into public.shop_categories (parent_id, name, slug, sort_order) values
-    (v_racquets, 'Yonex', 'racquets-yonex', 10), (v_racquets, 'Victor', 'racquets-victor', 20), (v_racquets, 'Li-Ning', 'racquets-li-ning', 30),
+    (v_yonex, 'Astrox', 'racquets-yonex-astrox', 10), (v_yonex, 'Nanoflare', 'racquets-yonex-nanoflare', 20), (v_yonex, 'Arcsaber', 'racquets-yonex-arcsaber', 30),
+    (v_racquets, 'Victor', 'racquets-victor', 20), (v_racquets, 'Li-Ning', 'racquets-li-ning', 30),
     (v_shuttles, 'Feather', 'shuttlecocks-feather', 10), (v_shuttles, 'Nylon', 'shuttlecocks-nylon', 20);
 end $$;

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { PROGRAM_IMAGE_BUCKET } from "@/lib/program-images";
 import type { FormState } from "@/lib/portal/types";
+import { MAX_CATEGORY_DEPTH, categoryPath, descendantIds, type ShopCategory } from "@/lib/shop";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const slugify = (v: string) =>
@@ -56,23 +57,27 @@ export async function saveShopCategory(_: FormState, fd: FormData): Promise<Form
   if (parentId && parentId === id) return { error: "A category can't be inside itself." };
   if (!Number.isFinite(sortOrder)) return { error: "Display order must be a number." };
   const supabase = await createClient();
+  const { data: all } = await supabase.from("shop_categories").select("*").returns<ShopCategory[]>();
+  const list = all ?? [];
   if (parentId) {
-    const { data: parent } = await supabase.from("shop_categories").select("parent_id").eq("id", parentId).maybeSingle<{ parent_id: string | null }>();
-    if (parent?.parent_id) return { error: "Sub-categories can only go one level deep. Choose a main category." };
-    if (id) {
-      const { count } = await supabase.from("shop_categories").select("id", { count: "exact", head: true }).eq("parent_id", id);
-      if (count) return { error: "This category has sub-categories, so it must stay a main category." };
-    }
+    if (id && descendantIds(list, id).includes(parentId)) return { error: "A category can't go inside one of its own sub-categories." };
+    // Levels below this category (0 if it has no sub-categories).
+    const below = (cid: string): number => Math.max(0, ...list.filter((c) => c.parent_id === cid).map((c) => 1 + below(c.id)));
+    if (categoryPath(list, parentId).length + 1 + (id ? below(id) : 0) > MAX_CATEGORY_DEPTH)
+      return { error: `Categories go ${MAX_CATEGORY_DEPTH} levels deep at most (e.g. Racquets → Yonex → Astrox). Choose a higher category.` };
   }
+  const image = str(fd, "image_url");
+  if (image && !image.startsWith("/") && !image.startsWith("https://")) return { error: "The photo link isn't valid. Upload it again." };
   const fields = {
     name,
     parent_id: parentId,
     description: str(fd, "description").slice(0, 300) || null,
+    image_url: image || null,
     sort_order: sortOrder,
     active: fd.get("active") === "on",
   };
   if (!id) {
-    const parentSlug = parentId ? ((await supabase.from("shop_categories").select("slug").eq("id", parentId).maybeSingle<{ slug: string }>()).data?.slug ?? "") : "";
+    const parentSlug = list.find((c) => c.id === parentId)?.slug ?? "";
     const slug = await uniqueSlug(supabase, "shop_categories", slugify([parentSlug, name].filter(Boolean).join(" ")));
     const { error } = await supabase.from("shop_categories").insert({ ...fields, slug });
     if (error) return { error: missing(error.message) };
@@ -89,8 +94,8 @@ export async function deleteShopCategory(_: FormState, fd: FormData): Promise<Fo
   await requireAdmin();
   const supabase = await createClient();
   const id = str(fd, "id");
-  const { data: subs } = await supabase.from("shop_categories").select("id").eq("parent_id", id);
-  const ids = [id, ...(subs ?? []).map((s: { id: string }) => s.id)];
+  const { data: all } = await supabase.from("shop_categories").select("*").returns<ShopCategory[]>();
+  const ids = descendantIds(all ?? [], id);
   const { count } = await supabase.from("shop_products").select("id", { count: "exact", head: true }).in("category_id", ids);
   if (count) return { error: `This category has ${count} product${count === 1 ? "" : "s"}. Move them to another category first, or untick "Show on website".` };
   const { error } = await supabase.from("shop_categories").delete().eq("id", id);

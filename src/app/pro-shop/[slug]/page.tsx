@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Check, MessageCircle, Phone } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
-import { getShop, shopPrice } from "@/lib/shop";
+import { categoryPath, getShop, shopPrice } from "@/lib/shop";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { ProductGallery } from "@/components/shop/ProductGallery";
 import { site } from "@/content/site";
@@ -28,9 +28,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { shop, product: p } = await load((await params).slug);
   if (!p) notFound();
-  const category = shop.categories.find((c) => c.id === p.category_id);
-  const parent = category?.parent_id ? shop.categories.find((c) => c.id === category.parent_id) : null;
-  const related = shop.products.filter((x) => x.id !== p.id && x.category_id && (x.category_id === p.category_id)).slice(0, 4);
+  const path = categoryPath(shop.categories, p.category_id);
+  const category = path.at(-1);
+  const related = shop.products.filter((x) => x.id !== p.id && x.category_id && x.category_id === p.category_id).slice(0, 4);
   const title = `${p.brand ? `${p.brand} ` : ""}${p.name}`;
   const wa = `https://wa.me/${site.contact.whatsapp.replace("+", "")}?text=${encodeURIComponent(`Hi, is the ${title} (${shopPrice(p.sale_price_cents ?? p.price_cents)}) available?`)}`;
   const phone = site.contact.phones[0];
@@ -43,22 +43,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <Link href="/pro-shop" className="hover:text-white">
               Pro shop
             </Link>
-            {parent && (
-              <>
+            {path.map((c) => (
+              <span key={c.id}>
                 {" / "}
-                <Link href={`/pro-shop?cat=${parent.slug}#shop`} className="hover:text-white">
-                  {parent.name}
+                <Link href={`/pro-shop?cat=${c.slug}#shop`} className="hover:text-white">
+                  {c.name}
                 </Link>
-              </>
-            )}
-            {category && (
-              <>
-                {" / "}
-                <Link href={`/pro-shop?cat=${category.slug}#shop`} className="hover:text-white">
-                  {category.name}
-                </Link>
-              </>
-            )}
+              </span>
+            ))}
           </nav>
 
           <div className="mt-6 grid gap-10 lg:grid-cols-2 lg:gap-14">
