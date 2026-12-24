@@ -25,10 +25,18 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
   const invited = new Set((invites ?? []).map((i) => i.student_id));
   const notesFor = (id: string) => (notes ?? []).filter((n) => n.student_id === id);
   const needle = q.trim().toLowerCase();
+  // Mobile numbers match on digits only, with +61 treated as 0 (so "0433 300 506" finds "+61433300506").
+  const phoneDigits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "").replace(/^61(?=\d{9}$)/, "0");
+  const needleDigits = phoneDigits(needle);
   const families = (parents ?? [])
     // Accounts without players are hidden unless "Show all accounts" is on (e.g. to merge or delete them).
     .filter((p) => p.students.length || (all && p.role !== "admin"))
-    .filter((p) => !needle || [p.full_name, p.email, ...p.students.map((s) => s.full_name)].some((v) => v.toLowerCase().includes(needle)));
+    .filter(
+      (p) =>
+        !needle ||
+        [p.full_name, p.email, ...p.students.map((s) => s.full_name)].some((v) => v.toLowerCase().includes(needle)) ||
+        (needleDigits.length >= 3 && phoneDigits(p.phone).includes(needleDigits)),
+    );
 
   return (
     <div className="space-y-6">
@@ -40,7 +48,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
         </div>
         <form>
           {all && <input type="hidden" name="all" value="1" />}
-          <input name="q" defaultValue={q} placeholder="Search name or email" className="w-64 rounded-full border border-line bg-ink px-4 py-2 text-sm text-white placeholder:text-zinc-500" />
+          <input name="q" defaultValue={q} placeholder="Search name, email or mobile" className="w-64 rounded-full border border-line bg-ink px-4 py-2 text-sm text-white placeholder:text-zinc-500" />
         </form>
       </div>
       <p className="-mt-2 text-sm">
