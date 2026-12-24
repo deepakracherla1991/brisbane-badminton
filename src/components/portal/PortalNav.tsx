@@ -10,7 +10,6 @@ const PARENT_LINKS = [
   { href: "/portal/book", label: "Book classes" },
   { href: "/portal/camps", label: "Trials & camps" },
   { href: "/portal/students", label: "Family" },
-  { href: "/portal/account", label: "Account" },
 ];
 
 // Admin accounts only do admin work, so they see admin pages only.
