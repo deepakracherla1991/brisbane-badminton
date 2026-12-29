@@ -11,6 +11,7 @@ import { site } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Academy classes 2027",
+  alternates: { canonical: "/academy/enrol" },
   description: `Brisbane Badminton Academy classes for ${enrolmentTerm.name}: weekly timetable, training plans, term dates and holiday camps. Enrol in the member portal.`,
 };
 

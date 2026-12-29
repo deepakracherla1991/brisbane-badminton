@@ -63,9 +63,15 @@ export function PageHero({
   title,
   intro,
   image,
+  heading,
   children,
 }: {
   eyebrow: string;
+  /**
+   * Search-friendly page heading (e.g. "Badminton court hire in Brisbane"). When given, it becomes the
+   * page's h1 in the small eyebrow style, and the big title stays as the visual headline.
+   */
+  heading?: string;
   title: string;
   intro: string;
   /** Optional background photo. */
@@ -85,8 +91,17 @@ export function PageHero({
       )}
       <div className="absolute inset-0 bg-gradient-to-br from-brand/20 via-transparent to-transparent" />
       <div className="container-x relative py-16 sm:py-24">
-        <p className="eyebrow mb-4">{eyebrow}</p>
-        <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] sm:text-6xl">{title}</h1>
+        {heading ? (
+          <>
+            <h1 className="eyebrow mb-4">{heading}</h1>
+            <p className="max-w-3xl font-display text-4xl font-bold uppercase leading-[1.05] tracking-wide text-white sm:text-6xl">{title}</p>
+          </>
+        ) : (
+          <>
+            <p className="eyebrow mb-4">{eyebrow}</p>
+            <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] sm:text-6xl">{title}</h1>
+          </>
+        )}
         <p className="mt-5 max-w-2xl text-lg text-zinc-300">{intro}</p>
         {children && <div className="mt-8 flex flex-wrap gap-3">{children}</div>}
       </div>

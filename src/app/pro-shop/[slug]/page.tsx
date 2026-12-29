@@ -8,6 +8,8 @@ import { categoryPath, getShop, shopPrice } from "@/lib/shop";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { ProductGallery } from "@/components/shop/ProductGallery";
 import { site } from "@/content/site";
+import { JsonLd } from "@/components/JsonLd";
+import { VENUE_ID, absoluteUrl, breadcrumbJsonLd } from "@/lib/seo";
 
 async function load(slug: string) {
   const shop = await getShop();
@@ -19,8 +21,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { product } = await load((await params).slug);
   if (!product) return { title: "Pro shop" };
   return {
-    title: `${product.brand ? `${product.brand} ` : ""}${product.name} | Pro shop`,
-    description: product.description?.slice(0, 155) ?? `${product.name} at Brisbane Badminton's pro shop.`,
+    title: `${product.brand ? `${product.brand} ` : ""}${product.name} | Badminton Pro Shop Brisbane`,
+    description: (product.description?.replace(/\s+/g, " ").slice(0, 155) || `${product.name} at Brisbane Badminton's pro shop in Crestmead, Brisbane.`),
+    alternates: { canonical: `/pro-shop/${product.slug}` },
     openGraph: product.images[0] ? { images: [product.images[0]] } : undefined,
   };
 }
@@ -35,8 +38,29 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const wa = `https://wa.me/${site.contact.whatsapp.replace("+", "")}?text=${encodeURIComponent(`Hi, is the ${title} (${shopPrice(p.sale_price_cents ?? p.price_cents)}) available?`)}`;
   const phone = site.contact.phones[0];
 
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: title,
+    ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}),
+    ...(p.description ? { description: p.description } : {}),
+    ...(p.images.length ? { image: p.images.map((u) => (u.startsWith("/") ? absoluteUrl(u) : u)) } : {}),
+    ...(category ? { category: path.map((c) => c.name).join(" > ") } : {}),
+    url: absoluteUrl(`/pro-shop/${p.slug}`),
+    offers: {
+      "@type": "Offer",
+      price: ((p.sale_price_cents ?? p.price_cents) / 100).toFixed(2),
+      priceCurrency: "AUD",
+      availability: p.in_stock ? "https://schema.org/InStoreOnly" : "https://schema.org/OutOfStock",
+      itemCondition: "https://schema.org/NewCondition",
+      seller: { "@id": VENUE_ID },
+    },
+  };
+
   return (
     <>
+      <JsonLd data={productJsonLd} />
+      <JsonLd data={breadcrumbJsonLd([["Pro shop", "/pro-shop"], ...path.map((c) => [c.name, `/pro-shop?cat=${c.slug}`] as [string, string]), [p.name, `/pro-shop/${p.slug}`]])} />
       <section className="section pt-8 sm:pt-10">
         <div className="container-x">
           <nav aria-label="Breadcrumb" className="text-sm text-zinc-500">

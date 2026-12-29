@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
+import { VENUE_ID, absoluteUrl, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { ProgramView, type ProgramViewClass } from "@/components/academy/ProgramView";
@@ -25,7 +27,13 @@ async function getProgram(slug: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = await getProgram((await params).slug);
-  return p ? { title: `${p.name} | Academy`, description: p.summary } : {};
+  if (!p) return {};
+  return pageMetadata({
+    title: `${p.name} | Badminton Classes Brisbane | Brisbane Badminton Academy`,
+    description: `${p.summary} Badminton coaching at Brisbane Badminton Academy in Crestmead, Brisbane. See plans, prices and the timetable, then enrol online.`.slice(0, 300),
+    path: `/academy/programs/${p.slug}`,
+    image: p.image_url ?? undefined,
+  });
 }
 
 export default async function ProgramPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -59,5 +67,23 @@ export default async function ProgramPage({ params }: { params: Promise<{ slug: 
     .sort((a, b) => a.start_time.localeCompare(b.start_time))
     .map((c) => ({ ...c, placesLeft: Math.max(0, c.capacity - (((places ?? []) as ClassPlace[]).find((p) => p.class_id === c.id)?.enrolled ?? 0)) }));
 
-  return <ProgramView program={program} term={term ?? null} plans={plans ?? []} classes={list} enrolHref={`/portal/book?program=${encodeURIComponent(key)}`} />;
+  return (
+    <>
+      <JsonLd data={breadcrumbJsonLd([["Academy", "/academy"], [program.name, `/academy/programs/${program.slug}`]])} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Service",
+          name: program.name,
+          serviceType: "Badminton coaching",
+          description: program.summary,
+          url: absoluteUrl(`/academy/programs/${program.slug}`),
+          provider: { "@id": VENUE_ID },
+          areaServed: ["Brisbane", "Logan City"],
+          ...(program.audience ? { audience: { "@type": "PeopleAudience", audienceType: program.audience } } : {}),
+        }}
+      />
+      <ProgramView program={program} term={term ?? null} plans={plans ?? []} classes={list} enrolHref={`/portal/book?program=${encodeURIComponent(key)}`} />
+    </>
+  );
 }

@@ -1,15 +1,17 @@
 import Image from "next/image";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { CalendarDays, MapPin } from "lucide-react";
 import { getSiteImages } from "@/lib/site-images";
 import { ButtonLink, CtaBand, PageHero, SectionHeading } from "@/components/ui";
 import { eventDates, getUpcomingEvents } from "@/lib/events";
 import { site } from "@/content/site";
 
-export const metadata: Metadata = {
-  title: "Events & tournaments",
-  description: "Upcoming badminton events and tournaments at Brisbane Badminton in Crestmead, plus corporate events, school programs and birthday parties.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Badminton Events & Tournaments Brisbane | What's On",
+  description: "Upcoming badminton tournaments and events at Brisbane Badminton in Crestmead, plus corporate events, school programs and birthday parties on our nine courts.",
+  path: "/events",
+});
 
 export default async function EventsPage() {
   const [img, events] = await Promise.all([getSiteImages(), getUpcomingEvents()]);
@@ -17,6 +19,7 @@ export default async function EventsPage() {
     <>
       <PageHero
         eyebrow="Events & tournaments"
+        heading="Badminton events & tournaments in Brisbane"
         title="Game on"
         intro="From open tournaments and club championships to junior days and social events, this is where you'll find what's coming up at Brisbane Badminton."
         image={img("events.hero")}

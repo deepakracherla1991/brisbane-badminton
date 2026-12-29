@@ -6,6 +6,11 @@ import { ButtonLink, CtaBand, FeatureSplit, SectionHeading } from "@/components/
 import { site } from "@/content/site";
 import { fromPrice, getCourtRates } from "@/lib/court-rates";
 import { HeroVideo } from "@/components/HeroVideo";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 const icons: Record<string, LucideIcon> = {
   courts: LayoutGrid,

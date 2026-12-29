@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Image from "next/image";
 import { Bell, CalendarDays, GraduationCap, MessageCircle, Smartphone, Zap } from "lucide-react";
 import { InstallApp } from "@/components/InstallApp";
 import { PageHero } from "@/components/ui";
 
-export const metadata: Metadata = {
-  title: "Get the app",
+export const metadata: Metadata = pageMetadata({
+  title: "Get the Brisbane Badminton App",
   description: "Add Brisbane Badminton to your phone's home screen for one-tap access to court booking, academy enrolments and more.",
-};
+  path: "/app",
+});
 
 const features = [
   { Icon: Zap, title: "One tap away", body: "Opens full screen from your home screen, just like any other app." },

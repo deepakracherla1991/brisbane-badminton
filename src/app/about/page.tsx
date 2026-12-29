@@ -1,15 +1,17 @@
 import type { SiteImageKey } from "@/content/site-images";
 import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Image from "next/image";
 import { CheckList, CtaBand, Media, PageHero, SectionHeading } from "@/components/ui";
 import { gallery, site } from "@/content/site";
 import { fromPrice, getCourtRates } from "@/lib/court-rates";
 
-export const metadata: Metadata = {
-  title: "About us",
-  description: "Queensland's first dedicated badminton venue, home to nine BWF-standard courts, a coaching academy and an affiliated club.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "About Brisbane Badminton | Queensland's First Dedicated Badminton Venue",
+  description: "Queensland's first dedicated badminton venue in Crestmead: nine BWF-standard courts, a coaching academy, social play and a QBA-affiliated club.",
+  path: "/about",
+});
 
 const values = [
   { title: "Built for badminton", body: "Not a multi-sport hall with lines painted on. Every detail of the venue is designed around the game." },
@@ -25,6 +27,7 @@ export default async function AboutPage() {
     <>
       <PageHero
         eyebrow="About us"
+        heading="Queensland's first dedicated badminton venue"
         title="More than just courts"
         intro="Brisbane Badminton is Queensland's first dedicated badminton venue: a home for social players, juniors, coaches and competitors alike."
         image={img("about.hero")}
