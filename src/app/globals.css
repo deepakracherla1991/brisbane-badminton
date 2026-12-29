@@ -90,10 +90,38 @@
   h1, h2, h3, h4 {
     @apply font-display uppercase tracking-wide text-white;
   }
+  /* Pressed look: buttons, button-style links and cards shrink slightly while touched or clicked. */
+  a, button, summary, [role="button"], label {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled):active,
+  summary:active,
+  [role="button"]:active,
+  a[class*="rounded"]:active,
+  a.card:active {
+    transform: scale(0.96);
+    filter: brightness(0.92);
+    transition: transform 60ms ease, filter 60ms ease;
+  }
+  /* Plain text links fade while pressed. */
+  a:not([class*="rounded"]):not(.card):active {
+    opacity: 0.6;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled):active,
+    summary:active,
+    [role="button"]:active,
+    a[class*="rounded"]:active,
+    a.card:active {
+      transform: none;
+    }
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-300;
   }
   [id] { scroll-margin-top: 6rem; }
+  .nav-loader { animation: nav-loader-in 150ms ease-out; }
+  @keyframes nav-loader-in { from { opacity: 0; } to { opacity: 1; } }
 }
 
 @layer components {

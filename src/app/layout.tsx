@@ -5,6 +5,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ChatWidget } from "@/components/ChatWidget";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { NavigationLoader } from "@/components/NavigationLoader";
 import { site } from "@/content/site";
 import { JsonLd } from "@/components/JsonLd";
 import { venueJsonLd, websiteJsonLd } from "@/lib/seo";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Footer />
         <ChatWidget />
         <ServiceWorkerRegister />
+        <NavigationLoader />
         <JsonLd data={venueJsonLd} />
         <JsonLd data={websiteJsonLd} />
       </body>
