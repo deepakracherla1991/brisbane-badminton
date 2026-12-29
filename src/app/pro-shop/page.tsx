@@ -3,13 +3,14 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { getSiteImages } from "@/lib/site-images";
-import { ButtonLink, CtaBand, Media, PageHero, SectionHeading } from "@/components/ui";
+import { ButtonLink, CheckList, CtaBand, Media, PageHero, SectionHeading, TodoNote } from "@/components/ui";
+import { site } from "@/content/site";
 import { categoryPath, categoryTree, descendantIds, getShop, type CategoryNode, type ShopProduct } from "@/lib/shop";
 import { ProductCard } from "@/components/shop/ProductCard";
 
 export const metadata: Metadata = {
   title: "Pro shop",
-  description: "Badminton racquets, shoes, bags, strings, shuttles and accessories at Brisbane Badminton's pro shop in Crestmead.",
+  description: "Badminton racquets, shoes, bags, strings, shuttles and accessories, plus same-day and express racquet restringing, at Brisbane Badminton's pro shop in Crestmead.",
 };
 
 // Shown until products are added in Admin → Pro shop.
@@ -116,10 +117,13 @@ export default async function ProShopPage({ searchParams }: { searchParams: Prom
       <PageHero
         eyebrow="Pro shop"
         title="Gear up"
-        intro="Racquets, shoes, bags, strings, shuttles and accessories, available at the front desk. Ask our team for advice on the right gear for your game."
+        intro="Racquets, shoes, bags, strings, shuttles and accessories at the front desk, plus best-value racquet restringing with same-day and express options."
         image={img("pro-shop.hero")}
       >
         <ButtonLink href={hasProducts ? "#shop" : "/contact"}>{hasProducts ? "Shop the range" : "Ask about stock"}</ButtonLink>
+        <ButtonLink href="#restringing" variant="ghost">
+          Restringing
+        </ButtonLink>
       </PageHero>
 
       {!hasProducts ? (
@@ -292,7 +296,26 @@ export default async function ProShopPage({ searchParams }: { searchParams: Prom
         </>
       )}
 
-      <CtaBand title="Need a restring?" body="Same-day and express restringing with a wide range of strings." primary={{ href: "/services", label: "Restringing" }} />
+      <section id="restringing" className="section scroll-mt-20 border-t border-line bg-ink-2">
+        <div className="container-x grid gap-12 lg:grid-cols-2 lg:items-center">
+          <Media image={img("services.restringing")} alt="Freshly strung racquets ready for collection" label="Strings" className="aspect-[4/3] rounded-3xl" />
+          <div>
+            <SectionHeading
+              eyebrow="Restringing"
+              title="Back on court, fast"
+              intro="Drop your racquet at the front desk. We'll restring it with the tension and string you choose."
+            />
+            <CheckList items={site.services.restringing} />
+            <TodoNote>Add restringing prices and turnaround times.</TodoNote>
+          </div>
+        </div>
+      </section>
+
+      <CtaBand
+        title="Need a restring?"
+        body="Same-day and express restringing with a wide range of strings. Our team can help you choose the right racquet, shoes and string."
+        primary={{ href: "/contact", label: "Book a restring" }}
+      />
     </>
   );
 }

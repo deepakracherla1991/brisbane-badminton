@@ -32,8 +32,6 @@ export const SITE_IMAGE_SLOTS = [
   { key: "socials.hero", page: "Socials", label: "Page background", src: "/images/home/home1.jpg" },
   { key: "socials.photo", page: "Socials", label: "Group photo", src: "/images/socials/fbwall.jpg" },
 
-  { key: "services.hero", page: "Services", label: "Page background", src: "/images/home/home3.jpg" },
-  { key: "services.restringing", page: "Services", label: "Restringing photo", src: "/images/home/restringing.jpg" },
 
   { key: "club.hero", page: "Club", label: "Page background", src: "/images/club/club.jpg" },
   { key: "club.photo", page: "Club", label: "Club members photo", src: "/images/club/club-banner.jpg" },
@@ -41,6 +39,7 @@ export const SITE_IMAGE_SLOTS = [
   { key: "pro-shop.hero", page: "Pro shop", label: "Page background", src: "/images/gallery/pro-shop2.jpg" },
   { key: "events.hero", page: "Events & tournaments", label: "Page background", src: "/images/gallery/courts-landscape.jpg" },
   { key: "pro-shop.banner", page: "Pro shop", label: "Wide shop photo", src: "/images/gallery/pro-shop2.jpg" },
+  { key: "services.restringing", page: "Pro shop", label: "Restringing photo", src: "/images/home/restringing.jpg" },
 
   { key: "contact.hero", page: "Contact", label: "Page background", src: "/images/gallery/location-building.jpg" },
   { key: "contact.building", page: "Contact", label: "Building photo", src: "/images/gallery/building.jpg" },

@@ -16,7 +16,7 @@ const PAGE_LINKS: Record<string, string> = {
   "Court hire": "/court-hire",
   Academy: "/academy",
   Socials: "/socials",
-  Services: "/services",
+  "Events & tournaments": "/events",
   Club: "/club",
   "Pro shop": "/pro-shop",
   Contact: "/contact",

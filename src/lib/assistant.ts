@@ -87,7 +87,7 @@ Coaches: ${coaches.map((c) => c.name).join(", ")}.
 ${list(site.socials.points)}
 ${sessions}
 
-# Services (${page("/services")})
+# Restringing, at the pro shop (${page("/pro-shop#restringing")})
 Racquet restringing:
 ${list(site.services.restringing)}
 
@@ -130,7 +130,7 @@ export function offlineAnswer(question: string, courtRates: CourtRate[] = defaul
   if (has("social", "league", "friday", "casual", "play with"))
     return `Social play is open to all ages and skill levels, including Friday Night League and community group bookings. See ${page("/socials")}.`;
   if (has("string", "racquet", "racket", "restring"))
-    return `We offer same-day and express restringing (4-knot method), with a wide range of strings or bring your own. See ${page("/services")}.`;
+    return `We offer same-day and express restringing (4-knot method), with a wide range of strings or bring your own. See ${page("/pro-shop#restringing")}.`;
   if (has("club", "member", "join", "qba", "tournament", "compet"))
     return `Brisbane Badminton is a QBA-affiliated club with access to sanctioned tournaments and pathways to state squads. Join here: ${page("/club")}.`;
   if (has("playon", "voucher")) return "Yes, PlayOn vouchers are accepted. Contact us to check which programs are eligible.";

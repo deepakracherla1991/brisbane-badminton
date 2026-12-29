@@ -111,14 +111,14 @@ export default async function HomePage() {
       {/* Services + club teaser */}
       <section className="section border-t border-line bg-ink-2">
         <div className="container-x grid gap-6 md:grid-cols-2">
-          <Link href="/services" className="card group p-8 transition-colors hover:border-brand/60 sm:p-10">
-            <p className="eyebrow mb-3">Services</p>
+          <Link href="/pro-shop#restringing" className="card group p-8 transition-colors hover:border-brand/60 sm:p-10">
+            <p className="eyebrow mb-3">Pro shop</p>
             <h2 className="text-3xl font-bold">Racquet restringing</h2>
             <p className="mt-3 text-zinc-400">
               Same-day and express restringing using the 4-knot method. Wide range of strings, or bring your own.
             </p>
             <span className="mt-6 inline-block font-display text-sm uppercase tracking-wider text-brand-300 group-hover:text-white">
-              Restringing & services →
+              Restringing & pro shop →
             </span>
           </Link>
           <Link href="/club" className="card group p-8 transition-colors hover:border-brand/60 sm:p-10">

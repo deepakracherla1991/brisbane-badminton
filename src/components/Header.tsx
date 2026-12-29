@@ -49,14 +49,7 @@ export function Header() {
                     isActive(item.href) ? "text-white" : "text-zinc-400 hover:text-white"
                   }`}
                 >
-                  {"short" in item ? (
-                    <>
-                      <span className="2xl:hidden">{item.short}</span>
-                      <span className="hidden 2xl:inline">{item.label}</span>
-                    </>
-                  ) : (
-                    item.label
-                  )}
+                  {item.label}
                 </Link>
               </li>
             ))}

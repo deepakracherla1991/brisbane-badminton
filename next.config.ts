@@ -9,6 +9,10 @@ const supabaseHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    // The Services page was merged into the Pro Shop (restringing section).
+    return [{ source: "/services", destination: "/pro-shop#restringing", permanent: true }];
+  },
   async headers() {
     return [
       {
