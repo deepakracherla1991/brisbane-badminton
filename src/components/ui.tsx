@@ -252,7 +252,7 @@ export function CtaBand({
           />
           <div className="relative mx-auto max-w-2xl">
             <h2 className="text-3xl font-bold sm:text-5xl">{title}</h2>
-            <p className="mt-4 text-lg text-white/85">{body}</p>
+            <p className="mt-4 text-lg text-white">{body}</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link
                 href={primary.href}
