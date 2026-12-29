@@ -31,21 +31,21 @@ export function Header() {
   return (
     <>
     <header className="theme-dark sticky top-0 z-50 border-b border-line/80 bg-ink/95 backdrop-blur-md">
-      <div className="container-x flex h-16 items-center justify-between gap-4">
+      <div className="container-x flex h-16 items-center justify-between gap-4 2xl:max-w-[88rem]">
         <Link href={adminArea ? "/portal/admin/today" : "/"} aria-label={adminArea ? "Admin home" : `${site.name} home`}>
           <Logo priority className="h-8 w-auto sm:h-9" />
         </Link>
 
         {!adminArea && (
           <>
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label="Main" className="hidden xl:block">
           <ul className="flex items-center gap-1">
             {site.nav.slice(1).map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
                   aria-current={isActive(item.href) ? "page" : undefined}
-                  className={`rounded-md px-3 py-2 font-display text-sm uppercase tracking-wider transition-colors ${
+                  className={`whitespace-nowrap rounded-md px-2 py-2 font-display text-sm uppercase tracking-wider transition-colors 2xl:px-3 ${
                     isActive(item.href) ? "text-white" : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -60,13 +60,13 @@ export function Header() {
           <Link
             href={account.href}
             aria-current={signedIn && isActive(account.href) ? "page" : undefined}
-            className={`hidden rounded-full border px-4 py-2 font-display text-sm uppercase tracking-wider transition-colors xl:inline-block ${signedIn === undefined ? "invisible" : ""} ${signedIn && isActive(account.href) ? "border-white text-white" : "border-white/20 text-zinc-200 hover:border-white hover:text-white"}`}
+            className={`hidden whitespace-nowrap rounded-full border px-4 py-2 font-display text-sm uppercase tracking-wider transition-colors xl:inline-block ${signedIn === undefined ? "invisible" : ""} ${signedIn && isActive(account.href) ? "border-white text-white" : "border-white/20 text-zinc-200 hover:border-white hover:text-white"}`}
           >
             {account.label}
           </Link>
           <Link
             href={site.links.bookCourt}
-            className="hidden rounded-full bg-brand px-4 py-2 font-display text-sm font-semibold uppercase tracking-wider text-white transition-colors hover:bg-brand-600 sm:inline-block"
+            className="hidden whitespace-nowrap rounded-full bg-brand px-4 py-2 font-display text-sm font-semibold uppercase tracking-wider text-white transition-colors hover:bg-brand-600 sm:inline-block"
           >
             Book a court
           </Link>
@@ -76,7 +76,7 @@ export function Header() {
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Close menu" : "Open menu"}
-            className="rounded-md p-2 text-white hover:bg-white/10 lg:hidden"
+            className="rounded-md p-2 text-white hover:bg-white/10 xl:hidden"
           >
             {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -89,7 +89,7 @@ export function Header() {
       <div
         id="mobile-nav"
         hidden={!open || adminArea}
-        className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto border-t border-line bg-ink lg:hidden"
+        className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto border-t border-line bg-ink xl:hidden"
       >
         <nav aria-label="Mobile" className="container-x py-6">
           <ul className="flex flex-col">
