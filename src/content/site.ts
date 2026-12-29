@@ -71,8 +71,8 @@ export const site = {
     email: "admin@badmintonbrisbane.com.au",
     whatsapp: "+61433300506",
     whatsappDisplay: "0433 300 506",
-    facebook: "https://www.facebook.com/profile.php?id=61565851985037",
-    instagram: "https://www.instagram.com/brisbanebadminton/",
+    facebook: "https://www.facebook.com/share/18uut5zqVB/",
+    instagram: "https://www.instagram.com/southbrisbanebadminton/",
   },
 
   hours: [

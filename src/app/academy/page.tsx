@@ -57,7 +57,7 @@ export default async function AcademyPage() {
       q: "Where is Brisbane Badminton Academy located?",
       a: (
         <>
-          {site.contact.addressFull}, in Crestmead, Logan.{" "}
+          {site.contact.address}, in Logan on Brisbane&apos;s southside.{" "}
           <a href={site.contact.mapsUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-300 underline-offset-4 hover:underline">
             Get directions
           </a>
@@ -66,7 +66,7 @@ export default async function AcademyPage() {
     },
   ];
   // Plain-text answers for Google (the location answer above has a link in it).
-  const faqData = [...faqs, { q: "Where is Brisbane Badminton Academy located?", a: `${site.contact.addressFull}, in Crestmead, Logan, on Brisbane's southside.` }];
+  const faqData = [...faqs, { q: "Where is Brisbane Badminton Academy located?", a: `${site.contact.address}, in Logan on Brisbane's southside.` }];
   const courseJsonLd = {
     "@context": "https://schema.org",
     "@type": "Service",
@@ -320,7 +320,7 @@ export default async function AcademyPage() {
             />
             <div className="relative mx-auto max-w-2xl">
               <h2 className="text-3xl font-bold sm:text-5xl">Your badminton journey starts here</h2>
-              <p className="mt-4 text-lg text-white/85">Build confidence. Develop skills. Discover your potential.</p>
+              <p className="mt-4 text-lg text-white">Build confidence. Develop skills. Discover your potential.</p>
               <div className="mt-8 flex flex-wrap justify-center gap-3">
                 <Link
                   href={site.links.academyEnrol}
@@ -335,7 +335,7 @@ export default async function AcademyPage() {
                   Book a trial session <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
-              <p className="mt-6 text-sm text-white/85">
+              <p className="mt-6 text-sm text-white">
                 PlayOn vouchers accepted ·{" "}
                 <Link href={site.links.academyClasses} className="underline underline-offset-4 hover:text-white">
                   Classes &amp; timetable
