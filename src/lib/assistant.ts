@@ -90,7 +90,9 @@ ${sessions}
 # Services (${page("/services")})
 Racquet restringing:
 ${list(site.services.restringing)}
-Also:
+
+# Events & tournaments (${page("/events")})
+Upcoming tournaments and events are posted on this page (and on our Instagram and Facebook). We also host:
 ${services}
 
 # Club membership (${page("/club")})

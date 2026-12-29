@@ -39,6 +39,7 @@ export const SITE_IMAGE_SLOTS = [
   { key: "club.photo", page: "Club", label: "Club members photo", src: "/images/club/club-banner.jpg" },
 
   { key: "pro-shop.hero", page: "Pro shop", label: "Page background", src: "/images/gallery/pro-shop2.jpg" },
+  { key: "events.hero", page: "Events & tournaments", label: "Page background", src: "/images/gallery/courts-landscape.jpg" },
   { key: "pro-shop.banner", page: "Pro shop", label: "Wide shop photo", src: "/images/gallery/pro-shop2.jpg" },
 
   { key: "contact.hero", page: "Contact", label: "Page background", src: "/images/gallery/location-building.jpg" },

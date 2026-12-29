@@ -89,6 +89,7 @@ export const site = {
     { href: "/socials", label: "Socials" },
     { href: "/services", label: "Services" },
     { href: "/club", label: "Club" },
+    { href: "/events", label: "Events & Tournaments", short: "Events" },
     { href: "/pro-shop", label: "Pro Shop" },
     { href: "/contact", label: "Contact" },
   ],
