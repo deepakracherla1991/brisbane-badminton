@@ -1,16 +1,20 @@
 import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Image from "next/image";
 import { Clock, ExternalLink, Mail, MapPin, Phone } from "lucide-react";
 import { ContactForm } from "@/components/ContactForm";
 import { PageHero, SectionHeading } from "@/components/ui";
 import { WhatsAppIcon } from "@/components/SocialIcons";
 import { site } from "@/content/site";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, faqJsonLd } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Contact",
-  description: "Contact Brisbane Badminton at 39 Quilton Pl, Crestmead QLD. Phone, email, opening hours, directions and FAQs.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Contact & Directions | Brisbane Badminton, Crestmead QLD",
+  description: "Contact Brisbane Badminton at 39 Quilton Pl, Crestmead QLD 4132 (Logan, Brisbane southside). Phone, WhatsApp, email, opening hours, directions and FAQs.",
+  path: "/contact",
+});
 
 export default async function ContactPage() {
   const img = await getSiteImages();
@@ -21,6 +25,7 @@ export default async function ContactPage() {
     <>
       <PageHero
         eyebrow="Contact"
+        heading="Contact Brisbane Badminton"
         title="Get in touch"
         intro="Questions about bookings, coaching, the club or events? We're here to help."
         image={img("contact.hero")}
@@ -138,6 +143,8 @@ export default async function ContactPage() {
         </div>
       </section>
 
+      <JsonLd data={faqJsonLd(site.faqs)} />
+      <JsonLd data={breadcrumbJsonLd([["Contact", "/contact"]])} />
       <section id="faq" className="section">
         <div className="container-x max-w-3xl">
           <SectionHeading eyebrow="FAQ" title="Frequently asked questions" align="center" />

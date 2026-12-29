@@ -8,19 +8,22 @@ import { ButtonLink, SectionHeading, TodoNote } from "@/components/ui";
 import { coachesIntro, site } from "@/content/site";
 import { getPublicCoaches } from "@/lib/coaches";
 import { getPublicPrograms } from "@/lib/programs";
+import { JsonLd } from "@/components/JsonLd";
+import { NEARBY_SUBURBS, VENUE_ID, absoluteUrl, breadcrumbJsonLd, faqJsonLd } from "@/lib/seo";
 
 // Programs are edited by admins in the portal; refresh at least every 10 minutes.
 export const revalidate = 600;
 
 const TITLE = "Badminton Coaching Brisbane | Junior & Adult Academy";
 const DESCRIPTION =
-  "Develop your badminton skills at Brisbane Badminton Academy in Crestmead. Structured junior and adult coaching, accredited coaches and dedicated indoor courts.";
+  "Badminton coaching in Brisbane for kids, juniors and adults: term classes, private lessons and holiday camps with accredited coaches in Crestmead, Logan.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "/academy" },
   openGraph: { title: TITLE, description: DESCRIPTION, url: "/academy", images: ["/images/academy/training2.jpg"] },
+  twitter: { title: TITLE, description: DESCRIPTION, images: ["/images/academy/training2.jpg"] },
 };
 
 const BENEFIT_ICONS: Record<string, LucideIcon> = {
@@ -62,9 +65,33 @@ export default async function AcademyPage() {
       ),
     },
   ];
+  // Plain-text answers for Google (the location answer above has a link in it).
+  const faqData = [...faqs, { q: "Where is Brisbane Badminton Academy located?", a: `${site.contact.addressFull}, in Crestmead, Logan, on Brisbane's southside.` }];
+  const courseJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: "Brisbane Badminton Academy",
+    serviceType: "Badminton coaching",
+    description: DESCRIPTION,
+    url: absoluteUrl("/academy"),
+    provider: { "@id": VENUE_ID },
+    areaServed: ["Brisbane", "Logan City", ...NEARBY_SUBURBS.slice(2, 10)],
+    audience: { "@type": "PeopleAudience", audienceType: "Kids, juniors and adults" },
+    hasOfferCatalog: {
+      "@type": "OfferCatalog",
+      name: "Badminton training programs",
+      itemListElement: programs.map((p) => ({
+        "@type": "Offer",
+        itemOffered: { "@type": "Service", name: p.name, description: p.summary, url: absoluteUrl(p.href.startsWith("/") ? p.href : "/academy") },
+      })),
+    },
+  };
 
   return (
     <>
+      <JsonLd data={courseJsonLd} />
+      <JsonLd data={faqJsonLd(faqData)} />
+      <JsonLd data={breadcrumbJsonLd([["Academy", "/academy"]])} />
       {/* Hero */}
       <section className="theme-dark relative overflow-hidden border-b border-line bg-ink">
         <Image src={img("academy.hero")} alt="" fill priority sizes="100vw" className="object-cover" />
@@ -246,6 +273,23 @@ export default async function AcademyPage() {
       </div>
 
       {/* FAQ */}
+      <section className="section">
+        <div className="container-x max-w-4xl">
+          <SectionHeading eyebrow="Near you" title="Badminton lessons on Brisbane's southside" />
+          <div className="space-y-4 text-zinc-300">
+            <p>
+              Brisbane Badminton Academy runs badminton coaching for kids, juniors and adults at our dedicated nine-court centre in Crestmead. Classes follow a
+              structured pathway from Little Smashers and Beginner through to the Advanced Squad, with term group training, private lessons, sparring and school
+              holiday camps.
+            </p>
+            <p>
+              Families come to us from {NEARBY_SUBURBS.slice(1, 10).join(", ")} and across Brisbane&apos;s south. Not sure where to start? Book a trial lesson and
+              our coaches will recommend the right level.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section id="faq" className="section scroll-mt-16">
         <div className="container-x max-w-3xl">
           <SectionHeading eyebrow="FAQ" title="Answers to parents' questions" align="center" />

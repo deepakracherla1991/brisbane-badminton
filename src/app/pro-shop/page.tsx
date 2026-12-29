@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Search } from "lucide-react";
 import { getSiteImages } from "@/lib/site-images";
 import { ButtonLink, CheckList, CtaBand, Media, PageHero, SectionHeading, TodoNote } from "@/components/ui";
@@ -8,10 +9,11 @@ import { site } from "@/content/site";
 import { categoryPath, categoryTree, descendantIds, getShop, type CategoryNode, type ShopProduct } from "@/lib/shop";
 import { ProductCard } from "@/components/shop/ProductCard";
 
-export const metadata: Metadata = {
-  title: "Pro shop",
-  description: "Badminton racquets, shoes, bags, strings, shuttles and accessories, plus same-day and express racquet restringing, at Brisbane Badminton's pro shop in Crestmead.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Badminton Pro Shop & Racquet Restringing Brisbane",
+  description: "Badminton racquets, shoes, bags, strings and shuttles, plus same-day and express racquet restringing, at Brisbane Badminton's pro shop in Crestmead.",
+  path: "/pro-shop",
+});
 
 // Shown until products are added in Admin → Pro shop.
 const fallbackCategories = [
@@ -116,6 +118,7 @@ export default async function ProShopPage({ searchParams }: { searchParams: Prom
     <>
       <PageHero
         eyebrow="Pro shop"
+        heading="Badminton pro shop & restringing in Brisbane"
         title="Gear up"
         intro="Racquets, shoes, bags, strings, shuttles and accessories at the front desk, plus best-value racquet restringing with same-day and express options."
         image={img("pro-shop.hero")}

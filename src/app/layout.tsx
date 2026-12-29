@@ -5,52 +5,36 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ChatWidget } from "@/components/ChatWidget";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { NavigationLoader } from "@/components/NavigationLoader";
 import { site } from "@/content/site";
+import { JsonLd } from "@/components/JsonLd";
+import { venueJsonLd, websiteJsonLd } from "@/lib/seo";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const oswald = Oswald({ subsets: ["latin"], variable: "--font-oswald", display: "swap" });
 
+const HOME_DESCRIPTION =
+  "Queensland's first dedicated badminton venue in Crestmead, Brisbane: 9 BWF courts for hire 7 days, junior and adult coaching, social play and a club.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: `${site.name} | ${site.tagline}`, template: `%s | ${site.name}` },
-  description: site.description,
+  title: { default: "Brisbane Badminton | Badminton Courts, Court Hire & Coaching in Brisbane", template: `%s | ${site.name}` },
+  description: HOME_DESCRIPTION,
+  applicationName: site.name,
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  twitter: { card: "summary_large_image" },
   appleWebApp: { capable: true, title: "Badminton", statusBarStyle: "black" },
   openGraph: {
     type: "website",
     siteName: site.name,
-    title: site.name,
-    description: site.description,
+    title: "Brisbane Badminton | Badminton Courts, Court Hire & Coaching in Brisbane",
+    description: HOME_DESCRIPTION,
     locale: "en_AU",
+    url: "/",
   },
 };
 
 export const viewport: Viewport = { themeColor: "#323233" };
-
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SportsActivityLocation",
-  name: site.name,
-  description: site.description,
-  url: site.url,
-  logo: `${site.url}/logos/logo-full-color.png`,
-  image: `${site.url}/images/gallery/main-page.jpg`,
-  email: site.contact.email,
-  telephone: site.contact.whatsapp,
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "39 Quilton Pl",
-    addressLocality: "Crestmead",
-    addressRegion: "QLD",
-    postalCode: "4132",
-    addressCountry: "AU",
-  },
-  openingHoursSpecification: [
-    { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "10:00", closes: "23:00" },
-    { "@type": "OpeningHoursSpecification", dayOfWeek: "Saturday", opens: "06:00", closes: "23:00" },
-    { "@type": "OpeningHoursSpecification", dayOfWeek: "Sunday", opens: "06:00", closes: "21:00" },
-  ],
-  sameAs: [site.contact.facebook, site.contact.instagram],
-};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -66,7 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Footer />
         <ChatWidget />
         <ServiceWorkerRegister />
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        <NavigationLoader />
+        <JsonLd data={venueJsonLd} />
+        <JsonLd data={websiteJsonLd} />
       </body>
     </html>
   );

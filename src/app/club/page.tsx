@@ -1,12 +1,14 @@
 import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { ButtonLink, CheckList, CtaBand, Media, PageHero, SectionHeading } from "@/components/ui";
 import { site } from "@/content/site";
 
-export const metadata: Metadata = {
-  title: "Club",
-  description: "Join a QBA-affiliated badminton club in Brisbane with access to sanctioned tournaments and pathways to state squads.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Badminton Club Brisbane | QBA-Affiliated Club in Crestmead",
+  description: "Join a QBA-affiliated badminton club in Brisbane. Access sanctioned tournaments, insurance at affiliated events and pathways to state squads.",
+  path: "/club",
+});
 
 const steps = [
   { title: "Register", body: "Complete the club registration form online." },
@@ -20,6 +22,7 @@ export default async function ClubPage() {
     <>
       <PageHero
         eyebrow="Club"
+        heading="Badminton club in Brisbane"
         title="Join the club"
         intro="A QBA-affiliated club recognised by Badminton Australia, offering a safe, structured environment and real pathways into competitive badminton."
         image={img("club.hero")}

@@ -2,14 +2,19 @@ import { getSiteImages } from "@/lib/site-images";
 import type { Metadata } from "next";
 import { ButtonLink, CheckList, CtaBand, PageHero, SectionHeading, TodoNote } from "@/components/ui";
 import { site } from "@/content/site";
-import { fromPrice, getCourtRates, ratePrice } from "@/lib/court-rates";
+import { fromPrice, getCourtRates, ratePrice, type CourtRate } from "@/lib/court-rates";
+import { JsonLd } from "@/components/JsonLd";
+import { FaqList } from "@/components/FaqList";
+import { NEARBY_SUBURBS, VENUE_ID, absoluteUrl, breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const from = fromPrice(await getCourtRates());
-  return {
-    title: "Court hire",
-    description: `Hire a BWF-standard badminton court in Brisbane from ${from}/hr. Open 7 days with instant online booking.`,
-  };
+  return pageMetadata({
+    title: `Badminton Court Hire Brisbane | From ${from}/hr, Open 7 Days`,
+    description: `Badminton court hire in Brisbane from ${from} per court per hour. Nine BWF-standard courts in Crestmead, Logan, open 7 days with instant online booking.`,
+    path: "/court-hire",
+    image: "/images/home/court-hire.jpg",
+  });
 }
 
 const uses = [
@@ -19,14 +24,55 @@ const uses = [
   { title: "Tournaments", body: "Nine courts for club competitions and community events." },
 ];
 
+function courtFaqs(rates: CourtRate[], from: string) {
+  const faq = (q: string) => (site.faqs as readonly { q: string; a: string }[]).find((f) => f.q === q);
+  const hours = site.hours.map((h) => `${h.days} ${h.time}`).join(", ");
+  return [
+    {
+      q: "How much does it cost to hire a badminton court in Brisbane?",
+      a: `Court hire at Brisbane Badminton starts from ${from} per court, per hour, for up to four players: ${rates.map((r) => `${r.label} ${ratePrice(r.price_cents)}`).join(", ")}. Weekend and public holiday prices are shown when you book.`,
+    },
+    {
+      q: "Where can I hire a badminton court near Logan and Brisbane's southside?",
+      a: `Brisbane Badminton is at ${site.contact.addressFull}, in Logan City on Brisbane's southside. It's easy to reach from ${NEARBY_SUBURBS.slice(2, 10).join(", ")}.`,
+    },
+    { q: "How do I book a badminton court?", a: faq("How do I book a court?")?.a ?? "Courts can be booked instantly online." },
+    { q: "What are the court hire opening hours?", a: `We're open 7 days: ${hours}.` },
+    { q: "How many people can play on one court?", a: "Court prices are per court, per hour, for up to four players, so you can play singles or doubles." },
+    ...["Do you accept PlayOn vouchers?", "Do I need to bring my own racquet?", "What should I wear?"].flatMap((q) => {
+      const f = faq(q);
+      return f ? [{ q: f.q as string, a: f.a as string }] : [];
+    }),
+  ];
+}
+
 export default async function CourtHirePage() {
   const [img, rates] = await Promise.all([getSiteImages(), getCourtRates()]);
   const from = fromPrice(rates);
   const points = site.courtHire.points.map((p) => (/^From \$/.test(p) ? `From ${from}/hr` : p));
+  const faqs = courtFaqs(rates, from);
+  const serviceJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: "Badminton court hire",
+    serviceType: "Badminton court hire",
+    url: absoluteUrl("/court-hire"),
+    provider: { "@id": VENUE_ID },
+    areaServed: ["Brisbane", "Logan City", ...NEARBY_SUBURBS.slice(2, 10)],
+    offers: rates.map((r) => ({
+      "@type": "Offer",
+      name: `${r.label} court hire`,
+      price: (r.price_cents / 100).toFixed(2),
+      priceCurrency: "AUD",
+      priceSpecification: { "@type": "UnitPriceSpecification", price: (r.price_cents / 100).toFixed(2), priceCurrency: "AUD", unitCode: "HUR", unitText: "per court per hour" },
+      url: site.links.bookCourt,
+    })),
+  };
   return (
     <>
       <PageHero
         eyebrow="Court hire"
+        heading="Badminton court hire in Brisbane"
         title="Play more, pay less"
         intro={`Nine BWF-standard courts, Queensland's highest ceilings, open seven days a week. Court hire starts from ${from} an hour.`}
         image={img("court-hire.hero")}
@@ -101,6 +147,29 @@ export default async function CourtHirePage() {
           </ul>
         </div>
       </section>
+
+      <section className="section border-t border-line bg-ink-2">
+        <div className="container-x max-w-4xl">
+          <SectionHeading eyebrow="Near you" title="Badminton courts on Brisbane's southside" />
+          <div className="space-y-4 text-zinc-300">
+            <p>
+              Looking for badminton court hire in Brisbane? Brisbane Badminton in Crestmead is Queensland&apos;s first dedicated badminton venue, with nine
+              BWF-standard courts under Queensland&apos;s highest ceilings, built for the game, not a multi-sport hall with lines painted on. Court hire starts from {from}
+              an hour for up to four players, and you can book online in a minute, seven days a week.
+            </p>
+            <p>
+              We&apos;re in Logan City, an easy drive from {NEARBY_SUBURBS.slice(2, 10).join(", ")} and the rest of Brisbane&apos;s south. Play a casual hit with friends,
+              train for a tournament, or book several courts for your club, school or workplace.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <FaqList title="Court hire questions" faqs={faqs} />
+
+      <JsonLd data={serviceJsonLd} />
+      <JsonLd data={faqJsonLd(faqs)} />
+      <JsonLd data={breadcrumbJsonLd([["Court hire", "/court-hire"]])} />
 
       <CtaBand
         title="Booking a group?"

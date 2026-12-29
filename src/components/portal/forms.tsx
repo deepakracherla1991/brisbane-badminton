@@ -36,7 +36,14 @@ export function SubmitButton({
       disabled={pending}
       className={`inline-flex items-center justify-center rounded-full px-5 py-2.5 font-display text-sm font-semibold uppercase tracking-wider transition-colors disabled:cursor-wait disabled:opacity-60 ${styles} ${className}`}
     >
-      {pending ? pendingText : children}
+      {pending ? (
+        <>
+          <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+          {pendingText}
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }
