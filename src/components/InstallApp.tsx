@@ -61,10 +61,10 @@ export function InstallApp() {
 
   const steps: Record<Platform, { title: string; items: React.ReactNode[] }> = {
     ios: {
-      title: "On iPhone or iPad (Safari)",
+      title: "On iPhone or iPad (Safari or Chrome)",
       items: [
         <>
-          Tap the <Share className="inline h-4 w-4 align-[-2px]" aria-label="Share" /> <strong>Share</strong> button at the bottom of Safari.
+          Tap the <Share className="inline h-4 w-4 align-[-2px]" aria-label="Share" /> <strong>Share</strong> button: at the bottom of the screen in Safari, or next to the address bar in Chrome.
         </>,
         <>
           Scroll down and tap <PlusSquare className="inline h-4 w-4 align-[-2px]" aria-hidden="true" /> <strong>Add to Home Screen</strong>.
@@ -93,7 +93,7 @@ export function InstallApp() {
       items: [
         <>Open this page on your phone.</>,
         <>
-          <strong>iPhone:</strong> in Safari, tap Share, then <strong>Add to Home Screen</strong>.
+          <strong>iPhone:</strong> in Safari or Chrome, tap Share, then <strong>Add to Home Screen</strong>.
         </>,
         <>
           <strong>Android:</strong> in Chrome, tap the menu, then <strong>Install app</strong>.
