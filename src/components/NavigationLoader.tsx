@@ -14,6 +14,9 @@ function Loader() {
   const searchParams = useSearchParams();
   const [state, setState] = useState<"idle" | "loading" | "slow">("idle");
   const timers = useRef<number[]>([]);
+  // The page that is on screen now, and the one a click or Back/Forward is heading to.
+  const rendered = useRef("");
+  const target = useRef("");
 
   const stop = () => {
     timers.current.forEach((t) => window.clearTimeout(t));
@@ -23,17 +26,26 @@ function Loader() {
 
   // The new page has rendered. (Compare the query as text: the searchParams object can change on every render.)
   const query = searchParams.toString();
-  useEffect(stop, [pathname, query]);
+  useEffect(() => {
+    rendered.current = decodeURI(pathname) + (query ? `?${query}` : "");
+    stop();
+  }, [pathname, query]);
 
   useEffect(() => {
-    const start = () => {
+    // Back/Forward often shows the page straight from memory, before these timers run: only show the card
+    // (and keep it up) while the page being opened still isn't the one on screen.
+    const waiting = () => target.current !== rendered.current;
+    const start = (to: URL) => {
       stop();
+      const q = new URLSearchParams(to.search).toString();
+      target.current = decodeURI(to.pathname) + (q ? `?${q}` : "");
       timers.current = [
-        window.setTimeout(() => setState("loading"), SHOW_AFTER_MS),
-        window.setTimeout(() => setState("slow"), SLOW_AFTER_MS),
+        window.setTimeout(() => waiting() && setState("loading"), SHOW_AFTER_MS),
+        window.setTimeout(() => (waiting() ? setState("slow") : stop()), SLOW_AFTER_MS),
         window.setTimeout(stop, GIVE_UP_AFTER_MS),
       ];
     };
+    const onPopState = () => start(new URL(location.href));
 
     const onClick = (e: MouseEvent) => {
       // Runs in the capture phase, before Next.js links take over the click.
@@ -44,21 +56,21 @@ function Loader() {
       if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) return;
       // Same page (or only a #section on it): nothing to load.
       if (url.pathname === location.pathname && url.search === location.search) return;
-      start();
+      start(url);
     };
 
     // Makes :active (the pressed look) work on iPhone and iPad.
     const noop = () => {};
     document.addEventListener("click", onClick, true);
     document.addEventListener("touchstart", noop, { passive: true });
-    window.addEventListener("popstate", start);
+    window.addEventListener("popstate", onPopState);
     // Coming back to a page from the browser's back-forward cache.
     const onShow = (e: PageTransitionEvent) => e.persisted && stop();
     window.addEventListener("pageshow", onShow);
     return () => {
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("touchstart", noop);
-      window.removeEventListener("popstate", start);
+      window.removeEventListener("popstate", onPopState);
       window.removeEventListener("pageshow", onShow);
       stop();
     };
