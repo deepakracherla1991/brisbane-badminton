@@ -10,8 +10,8 @@ export const runtime = "nodejs";
  * Marks card enrolments as paid even if the parent closes the tab before returning to the site.
  */
 export async function POST(req: Request) {
-  const signatureKey = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY;
-  const notificationUrl = process.env.SQUARE_WEBHOOK_URL;
+  const signatureKey = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY?.trim();
+  const notificationUrl = process.env.SQUARE_WEBHOOK_URL?.trim();
   if (!signatureKey || !notificationUrl || !isAdminClientConfigured) return new Response("Webhook not configured", { status: 503 });
 
   const body = await req.text();

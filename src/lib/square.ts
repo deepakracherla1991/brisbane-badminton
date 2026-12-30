@@ -5,18 +5,30 @@ import { SquareClient, SquareEnvironment, SquareError } from "square";
  * Square card payments (hosted checkout via Payment Links).
  * Set SQUARE_ACCESS_TOKEN and SQUARE_LOCATION_ID (and SQUARE_ENVIRONMENT=production when live).
  */
-const token = process.env.SQUARE_ACCESS_TOKEN ?? "";
-const locationId = process.env.SQUARE_LOCATION_ID ?? "";
-const environment = process.env.SQUARE_ENVIRONMENT === "production" ? SquareEnvironment.Production : SquareEnvironment.Sandbox;
+// Trimmed: a space or line break pasted along with a value makes Square reject it.
+const token = (process.env.SQUARE_ACCESS_TOKEN ?? "").trim();
+const locationId = (process.env.SQUARE_LOCATION_ID ?? "").trim();
+export const squareMode = (process.env.SQUARE_ENVIRONMENT ?? "").trim().toLowerCase() === "production" ? "production" : "sandbox";
+const environment = squareMode === "production" ? SquareEnvironment.Production : SquareEnvironment.Sandbox;
 
 export const isSquareConfigured = Boolean(token && locationId);
 
 let client: SquareClient | null = null;
-function square() {
+export function square() {
   // SQUARE_BASE_URL is only for automated tests against a fake Square server.
   client ??= new SquareClient({ token, environment, baseUrl: process.env.SQUARE_BASE_URL || undefined, timeoutInSeconds: 20 });
   return client;
 }
+
+/** The reply-to address shown on Square's checkout page, only if it is a plain email address. */
+export function supportEmail() {
+  const raw = (process.env.EMAIL_REPLY_TO ?? "").trim();
+  const email = raw.match(/<([^>]+)>/)?.[1] ?? raw;
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) ? email : undefined;
+}
+
+/** The configured location id (for the admin payments check). */
+export const squareLocationId = locationId;
 
 export function describeSquareError(e: unknown) {
   if (e instanceof SquareError) return `${e.statusCode ?? ""} ${e.errors?.map((x) => `${x.code}: ${x.detail}`).join("; ") || e.message}`.trim();
@@ -45,7 +57,7 @@ export async function createCheckout(opts: {
       redirectUrl: opts.redirectUrl,
       askForShippingAddress: false,
       allowTipping: false,
-      merchantSupportEmail: process.env.EMAIL_REPLY_TO || undefined,
+      merchantSupportEmail: supportEmail(),
     },
     prePopulatedData: { buyerEmail: opts.buyerEmail },
     paymentNote: opts.note.slice(0, 500),

@@ -25,6 +25,7 @@ const ADMIN_LINKS: NavItem[] = [
       { href: "/portal/admin", label: "Terms & classes" },
       { href: "/portal/admin/plans", label: "Plans" },
       { href: "/portal/admin/bookings", label: "Bookings" },
+      { href: "/portal/admin/payments", label: "Payments check" },
     ],
   },
   { href: "/portal/admin/programs", label: "Programs" },
