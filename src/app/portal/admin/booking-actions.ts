@@ -223,6 +223,30 @@ export async function savePlan(_: FormState, fd: FormData): Promise<FormState> {
   return { success: "Saved. Existing bookings keep the price they were booked at." };
 }
 
+export async function deletePlan(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const id = str(fd, "id");
+  const supabase = await createClient();
+  const { data: plan } = await supabase.from("plans").select("*").eq("id", id).maybeSingle<Plan>();
+  if (!plan) return { error: "That plan no longer exists." };
+  // Live bookings still use the plan for upgrades and make-ups; cancelled and expired ones only keep its name and price.
+  const { count, error: countError } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("plan_id", id)
+    .not("status", "in", "(cancelled,expired)");
+  if (countError) return { error: countError.message };
+  if (count)
+    return {
+      error: `${plan.name} has ${count} booking${count === 1 ? "" : "s"} on it, so it can't be deleted. Untick "Offered to parents" to hide it instead, or delete those bookings in Bookings first.`,
+    };
+  const { error } = await supabase.from("plans").delete().eq("id", id);
+  if (error) return { error: error.message };
+  await audit(admin.id, "plan.delete", "plan", id, plan, null);
+  refresh();
+  return { success: `${plan.name} deleted.` };
+}
+
 // ---------------------------------------------------------------------------
 // Bookings
 // ---------------------------------------------------------------------------

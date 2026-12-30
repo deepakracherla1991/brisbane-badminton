@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { formatPrice } from "@/lib/portal/format";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
-import { saveOneOffPrices, savePlan } from "../booking-actions";
+import { deletePlan, saveOneOffPrices, savePlan } from "../booking-actions";
 import { PlanPriceFields } from "@/components/portal/PlanPriceFields";
 import { getBookingPrograms, programName, type BookingProgram } from "@/lib/booking/programs";
 import { TERM_STATUS_LABELS, classesRule, planPrograms, termWeeks, type BookingTerm, type Plan } from "@/lib/booking/types";
@@ -190,6 +190,14 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                       <div className="mt-4">
                         <SubmitButton>Save plan</SubmitButton>
                       </div>
+                    </ActionForm>
+                    <ActionForm
+                      action={deletePlan}
+                      confirm={`Delete the ${p.name} plan? Parents won't see it any more. To keep it for later, untick "Offered to parents" instead.`}
+                      className="mt-4 border-t border-line pt-4"
+                    >
+                      <input type="hidden" name="id" value={p.id} />
+                      <SubmitButton variant="danger" pendingText="Deleting…">Delete plan</SubmitButton>
                     </ActionForm>
                   </div>
                 </details>
