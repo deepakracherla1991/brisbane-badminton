@@ -35,11 +35,10 @@ export default async function EnrolmentDetailPage({ params }: { params: Promise<
     ? await supabase.from("enrolment_applications").select("id, player_name").eq("group_ref", a.group_ref).neq("id", a.id).returns<{ id: string; player_name: string }[]>()
     : { data: [] as { id: string; player_name: string }[] };
 
-  // Short-lived links to the private receipt files.
+  // Receipts open through /portal/admin/files (admins only), on this site's own address.
   const files = await Promise.all(
     a.files.map(async (path) => {
-      const { data } = await supabase.storage.from("enrolment-uploads").createSignedUrl(path, 60 * 60);
-      return { path, name: path.split("/").pop()?.replace(/^\d+-/, "") ?? path, url: data?.signedUrl };
+      return { path, name: path.split("/").pop()?.replace(/^\d+-/, "") ?? path, url: `/portal/admin/files?${new URLSearchParams({ path })}` };
     }),
   );
   const program = programs.find((p) => p.id === a.program)?.name ?? a.program;
