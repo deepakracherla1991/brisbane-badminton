@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
-import { ageOn, sessionLabel } from "@/lib/enrolment/validate";
+import { ageOn } from "@/lib/enrolment/validate";
+import { sessionLabeler } from "@/lib/enrolment/trial";
 import { paymentMethods, plans, programs, siblingOptions } from "@/content/enrolment";
 import { PAYMENT_LABELS, STATUS_LABELS, statusClass, type Application } from "@/lib/enrolment/types";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
@@ -28,6 +29,7 @@ export default async function EnrolmentDetailPage({ params }: { params: Promise<
   const { id } = await params;
   const supabase = await createClient();
   const { data: a } = await supabase.from("enrolment_applications").select("*").eq("id", id).maybeSingle<Application>();
+  const sessionLabel = await sessionLabeler(supabase, a?.sessions ?? []);
   if (!a) notFound();
   const { data: siblings } = a.group_ref
     ? await supabase.from("enrolment_applications").select("id, player_name").eq("group_ref", a.group_ref).neq("id", a.id).returns<{ id: string; player_name: string }[]>()
@@ -73,7 +75,7 @@ export default async function EnrolmentDetailPage({ params }: { params: Promise<
             <dl className="divide-y divide-line">
               <Row label="Program">{program}</Row>
               <Row label="Plan">{plan ?? (a.program === "trial" ? "Trial lesson" : "")}</Row>
-              <Row label="Preferred sessions">
+              <Row label={a.program === "trial" ? "Trial date" : "Preferred sessions"}>
                 <ul className="space-y-0.5">
                   {a.sessions.map((s) => (
                     <li key={s}>{sessionLabel(s)}</li>

@@ -122,7 +122,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/portal/admin/enrolments" className="inline-flex items-center rounded-full border border-white/25 px-5 py-2.5 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-white/5">
-            Old enrolment forms
+            Trials &amp; camps
           </Link>
           {term && (
             <Link href={`/portal/admin/classes/new?term=${term.id}`} className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 font-display text-sm font-semibold uppercase tracking-wider text-white hover:bg-brand-600">

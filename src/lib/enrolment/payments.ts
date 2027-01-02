@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { checkOrderPaid, describeSquareError } from "@/lib/square";
 import { sendEnrolmentReceived } from "@/lib/email";
 import { plans, programs } from "@/content/enrolment";
-import { sessionLabel } from "./validate";
+import { sessionLabeler } from "./trial";
 import type { Application } from "./types";
 
 export type CardPaymentState = "paid" | "unpaid" | "not-found" | "not-card" | "error";
@@ -52,8 +52,9 @@ export async function confirmCardPayment(by: { reference?: string; orderId?: str
         parentName: first.parent_name,
         players: apps.map((a) => ({ name: a.player_name, totalCents: a.total_cents, discountCents: a.discount_cents })),
         program: programs.find((p) => p.id === first.program)?.name ?? first.program,
-        plan: plans.find((p) => p.id === first.plan)?.name ?? (first.program === "camp" ? "Holiday camp" : ""),
-        sessions: first.sessions.map(sessionLabel),
+        programId: first.program,
+        plan: plans.find((p) => p.id === first.plan)?.name ?? (first.program === "camp" ? "Holiday camp" : first.program === "trial" ? "Trial lesson" : ""),
+        sessions: first.sessions.map(await sessionLabeler(db, first.sessions)),
         totalCents: expected,
         paymentMethod: "card",
         paid: true,

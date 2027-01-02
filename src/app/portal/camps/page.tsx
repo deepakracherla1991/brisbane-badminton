@@ -5,12 +5,14 @@ import { EnrolmentForm } from "@/components/enrol/EnrolmentForm";
 import { isSquareConfigured } from "@/lib/square";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
 import { getOneOffPrices } from "@/lib/enrolment/prices";
+import { getTrialOptions } from "@/lib/enrolment/trial";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Trials & camps" };
 
 export default async function CampsPage() {
   const profile = await requireParent("/portal/camps");
-  const [family, prices] = await Promise.all([getFamily(profile.id), getOneOffPrices()]);
+  const [family, prices, trial] = await Promise.all([getFamily(profile.id), getOneOffPrices(), createClient().then(getTrialOptions)]);
   const member = { name: profile.full_name, email: profile.email, phone: profile.phone ?? "", emergency: profile.emergency_contact ?? "", suburb: profile.suburb ?? "" };
 
   return (
@@ -27,6 +29,8 @@ export default async function CampsPage() {
         cardEnabled={isSquareConfigured && isAdminClientConfigured}
         allowedPrograms={["trial", "camp"]}
         prices={prices}
+        trialClasses={trial.classes}
+        trialTerm={trial.term}
       />
     </div>
   );

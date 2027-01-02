@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { sendEnrolmentStatus } from "@/lib/email";
-import { sessionLabel } from "@/lib/enrolment/validate";
+import { sessionLabeler } from "@/lib/enrolment/trial";
 import { PAYMENT_LABELS, STATUS_LABELS, type Application } from "@/lib/enrolment/types";
 import type { FormState } from "@/lib/portal/types";
 
@@ -34,7 +34,7 @@ export async function updateApplication(_: FormState, fd: FormData): Promise<For
       reference: data.reference,
       termName: data.term,
       status,
-      sessions: data.sessions.map(sessionLabel),
+      sessions: data.sessions.map(await sessionLabeler(supabase, data.sessions)),
     });
     emailed = true;
   }

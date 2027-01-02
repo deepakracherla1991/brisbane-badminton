@@ -9,6 +9,7 @@ import { openTerms, plans, playerOptions, programs, type Term } from "@/content/
 import { getOneOffPrices } from "@/lib/enrolment/prices";
 import { MAX_CHILDREN, ageOn, normaliseSelection, priceChildren, sessionLabel, validateAll, type EnrolmentInput, type Errors } from "@/lib/enrolment/validate";
 import { getFamily } from "@/lib/enrolment/family";
+import { checkTrialChoice, getTrialOptions, trialLabel } from "@/lib/enrolment/trial";
 import { sendEnrolmentReceived } from "@/lib/email";
 import { createCheckout, describeSquareError, isSquareConfigured } from "@/lib/square";
 import type { Student } from "@/lib/portal/types";
@@ -79,7 +80,8 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
     termId: term.id,
     program: raw.program,
     planId: clip(raw.planId, 40),
-    sessions: Array.isArray(raw.sessions) ? raw.sessions.map((s) => clip(s, 20)).slice(0, 12) : [],
+    sessions: Array.isArray(raw.sessions) ? raw.sessions.map((s) => clip(s, 40)).slice(0, 12) : [],
+    trialDate: clip(raw.trialDate, 10),
     invitedByCoach: raw.invitedByCoach === "yes" || raw.invitedByCoach === "no" ? raw.invitedByCoach : "",
     children: (Array.isArray(raw.children) ? raw.children : []).slice(0, MAX_CHILDREN + 1).map((c) => ({
       studentId: clip(c?.studentId, 40),
@@ -114,13 +116,22 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
   if (v.children.some((c) => !own.has(c.studentId))) errors.children = "Please choose your children again.";
   if (Object.keys(errors).length) return { ok: false, error: "Please check the highlighted fields.", errors };
 
+  // Trial lessons: only a real class of the open term, on one of its dates inside the term.
+  const supabase = await createClient();
+  let trialSessionLabel: string | null = null;
+  if (v.program === "trial") {
+    const options = await getTrialOptions(supabase);
+    const problem = checkTrialChoice(options, v.sessions[0], v.trialDate);
+    if (problem) return { ok: false, error: problem, errors: { trialDate: problem } };
+    trialSessionLabel = trialLabel(options.classes.find((c) => c.id === v.sessions[0])!, v.trialDate);
+  }
+
   const { planId, sessions } = normaliseSelection(v);
   const enrolledThisTerm = v.program === "camp" ? [] : (family.enrolledByTerm[term.name] ?? []);
   const existingSiblings = enrolledThisTerm.filter((id) => !v.children.some((c) => c.studentId === id)).length;
   const pricing = priceChildren(v.program, planId, v.children.length, existingSiblings, sessions.length, await getOneOffPrices());
   if (!pricing) return { ok: false, error: "Please choose a training plan." };
 
-  const supabase = await createClient();
   const origin = await getOrigin();
   const groupRef = makeReference(term);
   const planName =
@@ -212,9 +223,10 @@ export async function submitEnrolment(raw: EnrolmentInput & { website?: string }
     parentName: v.parent.name,
     players: rows.map((r) => ({ name: r.player_name, totalCents: r.total_cents, discountCents: r.discount_cents })),
     program: programs.find((p) => p.id === v.program)?.name ?? v.program,
+    programId: v.program,
     plan: planName,
     termName: term.name,
-    sessions: sessions.map(sessionLabel),
+    sessions: trialSessionLabel ? [trialSessionLabel] : sessions.map(sessionLabel),
     totalCents: pricing.total,
     paymentMethod: v.paymentMethod,
     origin,

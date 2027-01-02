@@ -196,6 +196,8 @@ export async function sendEnrolmentReceived(e: {
   parentName: string;
   players: { name: string; totalCents: number | null; discountCents: number }[];
   program: string;
+  /** Program id ("trial", "camp", …), used to label the sessions line. */
+  programId?: string;
   plan: string;
   sessions: string[];
   totalCents: number | null;
@@ -208,14 +210,24 @@ export async function sendEnrolmentReceived(e: {
   const total = e.totalCents == null ? "To be confirmed by our team" : money(e.totalCents);
   const names = e.players.map((p) => p.name);
   const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-  const playerLines = e.players
-    .map((p) => `${escape(p.name)}: ${p.totalCents == null ? "TBC" : money(p.totalCents)}${p.discountCents ? ` (family discount −${money(p.discountCents)})` : ""}`)
-    .join("<br>");
+  const playerLine = (p: (typeof e.players)[number]) =>
+    `${escape(p.name || "(name missing)")} (${p.totalCents == null ? "TBC" : money(p.totalCents)}${p.discountCents ? `, family discount −${money(p.discountCents)}` : ""})`;
+  const playersRow =
+    e.players.length > 1
+      ? `<strong>Players:</strong><br>${e.players.map(playerLine).join("<br>")}`
+      : `<strong>Player:</strong> ${e.players[0] ? playerLine(e.players[0]) : "—"}`;
+  const samePlan = !e.plan || e.plan.toLowerCase() === e.program.toLowerCase();
+  const sessionsTitle = e.programId === "trial" ? "Trial date" : e.programId === "camp" ? "Camp weeks" : "Preferred sessions";
+  const sessionsRow =
+    e.sessions.length === 1
+      ? `<strong>${sessionsTitle}:</strong> ${escape(e.sessions[0])}`
+      : `<strong>${sessionsTitle}:</strong><br>${e.sessions.map(escape).join("<br>")}`;
   const details = [
     `<strong>Reference:</strong> ${escape(e.reference)}`,
-    `<strong>${e.players.length > 1 ? "Players" : "Player"}:</strong><br>${playerLines}`,
-    `<strong>Program:</strong> ${escape(e.program)}${e.plan ? ` · ${escape(e.plan)}` : ""}`,
-    `<strong>Preferred sessions:</strong><br>${e.sessions.map(escape).join("<br>")}`,
+    playersRow,
+    `<strong>Program:</strong> ${escape(e.program)}${samePlan ? "" : ` · ${escape(e.plan)}`}`,
+    `<strong>Term:</strong> ${escape(e.termName)}`,
+    sessionsRow,
     `<strong>Total:</strong> ${escape(total)}`,
     `<strong>Payment method:</strong> ${escape(method)}`,
   ].join("<br>");
@@ -236,10 +248,10 @@ export async function sendEnrolmentReceived(e: {
   const notify = process.env.ACADEMY_NOTIFY_EMAIL ?? site.contact.email;
   await send(
     notify,
-    `New enrolment${e.paid ? " (paid by card)" : ""}: ${who} – ${e.plan || e.program} (${e.reference})`,
-    layout("New academy enrolment", [`Parent: ${escape(e.parentName)} &lt;${escape(e.parentEmail)}&gt;`, details], {
+    `${e.programId === "trial" ? "New trial lesson" : "New enrolment"}${e.paid ? " (paid by card)" : ""}: ${who} – ${e.plan || e.program} (${e.reference})`,
+    layout(e.programId === "trial" ? "New trial lesson booking" : "New academy enrolment", [`Parent: ${escape(e.parentName)} &lt;${escape(e.parentEmail)}&gt;`, details], {
       label: "Review in admin",
-      url: `${e.origin}/portal/admin/enrolments`,
+      url: `${e.origin}/portal/admin/enrolments?${new URLSearchParams({ status: "all", term: "all", q: e.reference })}`,
     }),
   );
 }

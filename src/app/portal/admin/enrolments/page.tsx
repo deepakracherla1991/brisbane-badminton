@@ -4,10 +4,11 @@ import { Download, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/portal/auth";
 import { ageOn } from "@/lib/enrolment/validate";
+import { sessionLabeler } from "@/lib/enrolment/trial";
 import { enrolmentTerm, paymentMethods, plans, programs } from "@/content/enrolment";
 import { PAYMENT_LABELS, STATUS_LABELS, statusClass, type Application, type ApplicationStatus } from "@/lib/enrolment/types";
 
-export const metadata: Metadata = { title: "Enrolments" };
+export const metadata: Metadata = { title: "Trials & camps" };
 
 const money = (cents: number | null) => (cents == null ? "TBC" : `$${(cents / 100).toLocaleString("en-AU")}`);
 const FILTERS: { key: string; label: string; statuses?: ApplicationStatus[] }[] = [
@@ -31,6 +32,7 @@ export default async function EnrolmentsAdminPage({ searchParams }: { searchPara
   if (search) query = query.or(`player_name.ilike.%${search}%,parent_name.ilike.%${search}%,email.ilike.%${search}%,reference.ilike.%${search}%,group_ref.ilike.%${search}%`);
   const { data, error } = await query.returns<Application[]>();
   const rows = data ?? [];
+  const sessionLabel = await sessionLabeler(supabase, rows.filter((r) => r.program === "trial").flatMap((r) => r.sessions));
 
   const { data: terms } = await supabase.from("enrolment_applications").select("term").returns<{ term: string }[]>();
   const termOptions = [...new Set([enrolmentTerm.name, ...(terms ?? []).map((t) => t.term)])];
@@ -43,8 +45,8 @@ export default async function EnrolmentsAdminPage({ searchParams }: { searchPara
           <Link href="/portal/admin" className="text-sm text-zinc-400 hover:text-white">
             ← Admin
           </Link>
-          <h1 className="mt-2 text-4xl font-bold">Enrolments</h1>
-          <p className="mt-1 text-zinc-400">Submissions from the online enrolment form.</p>
+          <h1 className="mt-2 text-4xl font-bold">Trials &amp; camps</h1>
+          <p className="mt-1 text-zinc-400">Trial lessons, holiday camps and older enrolment forms.</p>
         </div>
         <a
           href={`/portal/admin/enrolments/export?${qs({})}`}
@@ -122,7 +124,9 @@ export default async function EnrolmentsAdminPage({ searchParams }: { searchPara
                   <td className="px-4 py-3 text-zinc-300">
                     {programs.find((p) => p.id === r.program)?.name.replace(" (Invite Only)", "")}
                     <span className="block text-xs text-zinc-500">
-                      {plans.find((p) => p.id === r.plan)?.name ?? "—"} · {r.sessions.length} session{r.sessions.length === 1 ? "" : "s"}
+                      {r.program === "trial"
+                        ? (sessionLabel(r.sessions[0] ?? "").split(" | ")[0] || "Date not chosen")
+                        : `${plans.find((p) => p.id === r.plan)?.name ?? "—"} · ${r.sessions.length} session${r.sessions.length === 1 ? "" : "s"}`}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-zinc-300">
