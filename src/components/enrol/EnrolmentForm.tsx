@@ -129,6 +129,7 @@ export function EnrolmentForm({
   const [v, setV] = useState<EnrolmentInput>(() => ({
     ...emptyEnrolment,
     termId: openTerms[0]?.id ?? "",
+    program: allowedPrograms?.length === 1 ? allowedPrograms[0] : "",
     parent: { name: member.name, mobile: member.phone, emergency: member.emergency, suburb: member.suburb },
   }));
   const [step, setStep] = useState(0);
@@ -431,19 +432,21 @@ export function EnrolmentForm({
                 </div>
               )}
 
-              <Field label="Program" required error={errors.program}>
-                <Select
-                  value={v.program}
-                  onChange={(val) => {
-                    set("program", val as ProgramId);
-                    set("sessions", []);
-                    set("planId", "");
-                  }}
-                  placeholder="Choose a program…"
-                  options={programs.filter((p) => !allowedPrograms || allowedPrograms.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))}
-                  error={errors.program}
-                />
-              </Field>
+              {(!allowedPrograms || allowedPrograms.length > 1) && (
+                <Field label="Program" required error={errors.program}>
+                  <Select
+                    value={v.program}
+                    onChange={(val) => {
+                      set("program", val as ProgramId);
+                      set("sessions", []);
+                      set("planId", "");
+                    }}
+                    placeholder="Choose a program…"
+                    options={programs.filter((p) => !allowedPrograms || allowedPrograms.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))}
+                    error={errors.program}
+                  />
+                </Field>
+              )}
               {v.program && <p className="-mt-3 text-sm text-zinc-400">{programs.find((p) => p.id === v.program)?.description}</p>}
 
               {v.program === "kids" && (

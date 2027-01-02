@@ -68,7 +68,7 @@ export function ProgramView({
             )}
             <div className="mt-7 flex flex-wrap gap-3">
               {open ? <ButtonLink href={enrolHref}>Enrol now</ButtonLink> : <ButtonLink href="/contact">Ask about this program</ButtonLink>}
-              <ButtonLink href="/portal/camps" variant="ghost">
+              <ButtonLink href="/portal/camps?program=trial" variant="ghost">
                 Book a trial lesson
               </ButtonLink>
             </div>
