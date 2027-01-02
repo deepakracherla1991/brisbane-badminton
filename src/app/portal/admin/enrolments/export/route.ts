@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/portal/auth";
-import { ageOn, sessionLabel } from "@/lib/enrolment/validate";
+import { ageOn } from "@/lib/enrolment/validate";
+import { sessionLabeler } from "@/lib/enrolment/trial";
 import { enrolmentTerm, paymentMethods, plans, programs } from "@/content/enrolment";
 import { PAYMENT_LABELS, STATUS_LABELS, type Application } from "@/lib/enrolment/types";
 
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest) {
     "Parent / guardian", "Mobile", "Email", "Emergency contact", "Suburb", "Sibling",
     "Price", "Discount", "Total", "Payment method", "PlayOn voucher", "Receipt files", "Card paid at", "Square payment ID", "Staff notes",
   ];
+  const sessionLabel = await sessionLabeler(supabase, (data ?? []).flatMap((a) => a.sessions));
   const rows = (data ?? []).map((a) => [
     a.reference,
     new Date(a.created_at).toLocaleString("en-AU", { timeZone: "Australia/Brisbane" }),

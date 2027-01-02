@@ -247,3 +247,61 @@ export function priceFor(program: ProgramId, planId: string | null, siblingOrder
   const discount = plan.familyDiscount ? sibling.discountCents : 0;
   return { base: plan.priceCents, discount, total: plan.priceCents - discount };
 }
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** First and last day of a term as YYYY-MM-DD, read from its `dates` text (e.g. "Wednesday 27 January – Thursday 25 March 2027"). */
+export function termRange(term: Pick<Term, "dates">): { start: string; end: string } | null {
+  const m = term.dates.match(/(\d{1,2}) ([A-Za-z]+)(?: (\d{4}))?\s*[–-]\s*[A-Za-z]+ (\d{1,2}) ([A-Za-z]+) (\d{4})/);
+  if (!m) return null;
+  const [, d1, m1, y1, d2, m2, y2] = m;
+  const mon1 = MONTHS.indexOf(m1) + 1;
+  const mon2 = MONTHS.indexOf(m2) + 1;
+  if (!mon1 || !mon2) return null;
+  const iso = (y: string | number, mo: number, d: string) => `${y}-${String(mo).padStart(2, "0")}-${d.padStart(2, "0")}`;
+  const startYear = y1 ?? (mon1 > mon2 ? Number(y2) - 1 : y2);
+  return { start: iso(startYear, mon1, d1), end: iso(y2, mon2, d2) };
+}
+
+/** Today's date in Brisbane as YYYY-MM-DD. */
+export function brisbaneToday(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Brisbane" }).format(now);
+}
+
+/** Dates (YYYY-MM-DD) a trial lesson can be booked on: that weekday, from tomorrow, between the term's first and last day. */
+export function trialDates(range: { start: string; end: string } | null, day: string, today = brisbaneToday(), count = 8): string[] {
+  const weekday = WEEKDAYS.indexOf(day);
+  if (!range || weekday < 0) return [];
+  const d = new Date(`${today >= range.start ? today : range.start}T00:00:00Z`);
+  if (today >= range.start) d.setUTCDate(d.getUTCDate() + 1);
+  const out: string[] = [];
+  while (out.length < count) {
+    while (d.getUTCDay() !== weekday) d.setUTCDate(d.getUTCDate() + 1);
+    const iso = d.toISOString().slice(0, 10);
+    if (iso > range.end) break;
+    out.push(iso);
+    d.setUTCDate(d.getUTCDate() + 7);
+  }
+  return out;
+}
+
+/** A real term class a trial lesson can be booked into (from Admin → Terms & classes). */
+export type TrialClass = { id: string; day: string; time: string; name: string; full: boolean };
+/** The open term's first and last day, for trial dates. */
+export type TrialTerm = { name: string; start: string; end: string };
+
+/** "Monday 1 February 2027", or "Mon 1 Feb" when short. */
+export function formatDate(iso: string, short = false) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  const day = WEEKDAYS[d.getUTCDay()];
+  const month = MONTHS[d.getUTCMonth()];
+  return short ? `${day.slice(0, 3)} ${d.getUTCDate()} ${month.slice(0, 3)}` : `${day} ${d.getUTCDate()} ${month} ${d.getUTCFullYear()}`;
+}
+
+/** A trial lesson is stored as "<session id>@<YYYY-MM-DD>". */
+export function splitSession(value: string): { id: string; date: string | null } {
+  const [id, date] = value.split("@");
+  return { id, date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null };
+}

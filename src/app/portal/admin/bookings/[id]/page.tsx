@@ -65,8 +65,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
   const [files, { data: history }, { data: credits }, { data: notes }] = await Promise.all([
     Promise.all(
       b.files.map(async (path) => {
-        const { data } = await supabase.storage.from("enrolment-uploads").createSignedUrl(path, 60 * 30);
-        return { path, name: path.split("/").pop()?.replace(/^\d+-/, "") ?? path, url: data?.signedUrl };
+        return { path, name: path.split("/").pop()?.replace(/^\d+-/, "") ?? path, url: `/portal/admin/files?${new URLSearchParams({ path })}` };
       }),
     ),
     supabase.from("audit_log").select("id, action, reason, created_at, profiles(full_name)").eq("entity", "booking").eq("entity_id", b.id).order("created_at", { ascending: false }).returns<AuditRow[]>(),

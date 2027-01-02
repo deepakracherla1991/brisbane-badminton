@@ -8,6 +8,7 @@ import { ButtonLink, SectionHeading, TodoNote } from "@/components/ui";
 import { coachesIntro, site } from "@/content/site";
 import { getPublicCoaches } from "@/lib/coaches";
 import { getPublicPrograms } from "@/lib/programs";
+import { getOneOffProgramCards } from "@/lib/enrolment/one-off-cards";
 import { JsonLd } from "@/components/JsonLd";
 import { NEARBY_SUBURBS, VENUE_ID, absoluteUrl, breadcrumbJsonLd, faqJsonLd } from "@/lib/seo";
 
@@ -36,7 +37,7 @@ const BENEFIT_ICONS: Record<string, LucideIcon> = {
 };
 
 /** Trial lessons and holiday camps are booked in the member portal. */
-const TRIAL_HREF = "/portal/camps";
+const TRIAL_HREF = "/portal/camps?program=trial";
 /** Until the player-level quiz is built, "Find your level" asks for an assessment. */
 const LEVEL_HREF = "/contact";
 
@@ -50,7 +51,9 @@ const FACILITY_PHOTOS = [
 export default async function AcademyPage() {
   const img = await getSiteImages();
   const { benefits, levels, steps, faqs } = site.academy;
-  const [programs, coaches] = await Promise.all([getPublicPrograms(), getPublicCoaches()]);
+  const [termPrograms, coaches, oneOff] = await Promise.all([getPublicPrograms(), getPublicCoaches(), getOneOffProgramCards()]);
+  // Trial classes and holiday camps are their own programs, after the term programs.
+  const programs = [...termPrograms.filter((p) => !oneOff.some((o) => o.slug === p.slug)), ...oneOff];
   const allFaqs = [
     ...faqs,
     {
@@ -163,7 +166,7 @@ export default async function AcademyPage() {
                     href={p.href}
                     className="group mt-6 inline-flex items-center justify-between rounded-xl bg-brand px-5 py-3 font-display text-sm font-semibold uppercase tracking-wider text-white transition-colors hover:bg-brand-600"
                   >
-                    Explore program <span className="sr-only">: {p.name}</span>
+                    {p.slug === "trial-class" ? "Book a trial class" : p.slug === "holiday-camps" ? "Book camp weeks" : "Explore program"} <span className="sr-only">: {p.name}</span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </Link>
                 </div>

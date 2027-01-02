@@ -21,6 +21,10 @@ import {
   plans,
   programs,
   termById,
+  formatDate,
+  trialDates,
+  type TrialClass,
+  type TrialTerm,
   uploadLimits,
   type OneOffPrices,
   type ProgramId,
@@ -46,7 +50,6 @@ import { DateInput } from "@/components/portal/DateInput";
 import { BankDetails } from "@/components/booking/BankDetails";
 
 const DRAFT_KEY = "bb-enrol-draft-v3";
-const sessionDays = [...new Set(kidsSessions.map((s) => s.day))];
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-AU", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
 
 const input =
@@ -105,6 +108,8 @@ export function EnrolmentForm({
   cardEnabled = false,
   allowedPrograms,
   prices = defaultOneOffPrices,
+  trialClasses = [],
+  trialTerm = null,
 }: {
   member: MemberDetails;
   students: Student[];
@@ -115,12 +120,16 @@ export function EnrolmentForm({
   allowedPrograms?: ProgramId[];
   /** Trial lesson and holiday camp prices set by admins. */
   prices?: OneOffPrices;
+  /** Real classes of the open term that trial lessons can be booked into. */
+  trialClasses?: TrialClass[];
+  trialTerm?: TrialTerm | null;
 }) {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>(initialStudents);
   const [v, setV] = useState<EnrolmentInput>(() => ({
     ...emptyEnrolment,
     termId: openTerms[0]?.id ?? "",
+    program: allowedPrograms?.length === 1 ? allowedPrograms[0] : "",
     parent: { name: member.name, mobile: member.phone, emergency: member.emergency, suburb: member.suburb },
   }));
   const [step, setStep] = useState(0);
@@ -187,7 +196,10 @@ export function EnrolmentForm({
   };
   /** Ticking sessions moves to the plan with that many sessions a week (Foundation → Development → Performance). */
   const toggleSession = (id: string, checked: boolean) => {
-    if (v.program === "trial") return set("sessions", [id]);
+    if (v.program === "trial") {
+      if (v.sessions[0] !== id) set("trialDate", "");
+      return set("sessions", [id]);
+    }
     if (v.program === "camp") return set("sessions", checked ? v.sessions.filter((x) => x !== id) : [...v.sessions, id]);
     const sessions = checked ? v.sessions.filter((x) => x !== id) : [...v.sessions, id];
     set("sessions", sessions);
@@ -219,7 +231,13 @@ export function EnrolmentForm({
   );
   const plan = plans.find((p) => p.id === planId);
   const total = v.children.length ? pricing?.total : pricing?.rows[0]?.total;
-  const cardAvailable = cardEnabled && v.program !== "trial" && !!total;
+  const cardAvailable = cardEnabled && !!total;
+  const trialSession = v.program === "trial" ? trialClasses.find((c) => c.id === v.sessions[0]) : undefined;
+  const trialOptions = trialSession && trialTerm ? trialDates(trialTerm, trialSession.day) : [];
+  // Trial lessons list the open term's real classes; other programs use the standard weekly sessions.
+  const pickList: typeof kidsSessions =
+    v.program === "trial" ? trialClasses.map((c) => ({ id: c.id, day: c.day, time: c.time, level: c.name, status: c.full ? "full" : "open" })) : kidsSessions;
+  const pickDays = [...new Set(pickList.map((s) => s.day))];
   const availableMethods = paymentMethods.filter((m) => m.id !== "card" || cardAvailable);
   const method = availableMethods.find((m) => m.id === v.paymentMethod);
   const isCard = method?.id === "card";
@@ -414,19 +432,21 @@ export function EnrolmentForm({
                 </div>
               )}
 
-              <Field label="Program" required error={errors.program}>
-                <Select
-                  value={v.program}
-                  onChange={(val) => {
-                    set("program", val as ProgramId);
-                    set("sessions", []);
-                    set("planId", "");
-                  }}
-                  placeholder="Choose a program…"
-                  options={programs.filter((p) => !allowedPrograms || allowedPrograms.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))}
-                  error={errors.program}
-                />
-              </Field>
+              {(!allowedPrograms || allowedPrograms.length > 1) && (
+                <Field label="Program" required error={errors.program}>
+                  <Select
+                    value={v.program}
+                    onChange={(val) => {
+                      set("program", val as ProgramId);
+                      set("sessions", []);
+                      set("planId", "");
+                    }}
+                    placeholder="Choose a program…"
+                    options={programs.filter((p) => !allowedPrograms || allowedPrograms.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))}
+                    error={errors.program}
+                  />
+                </Field>
+              )}
               {v.program && <p className="-mt-3 text-sm text-zinc-400">{programs.find((p) => p.id === v.program)?.description}</p>}
 
               {v.program === "kids" && (
@@ -486,7 +506,9 @@ export function EnrolmentForm({
                   </legend>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     {v.program === "trial"
-                      ? "Choose one session to try."
+                      ? trialClasses.length
+                        ? `Choose a day, then one of ${trialTerm?.name ?? "this term"}'s classes to try.`
+                        : "Trial lessons aren't open right now. Please contact us to arrange one."
                       : plan?.perWeek != null
                         ? `Choose a day, then tick the session. Your plan includes ${plan.perWeek} session${plan.perWeek === 1 ? "" : "s"} a week${plan.family ? ". Tick more or fewer and your plan and price update automatically (4 or more = Elite Plan)" : ""}. Final placement is subject to availability and coach approval.`
                         : "Choose a day, then tick every session you'd like to attend. Final placement is subject to availability and coach approval."}
@@ -498,9 +520,9 @@ export function EnrolmentForm({
                   )}
                   {/* Day picker: choosing a day shows only that day's available sessions. */}
                   <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Choose a day">
-                    {sessionDays.map((d) => {
-                      const available = kidsSessions.some((s) => s.day === d && s.status !== "full");
-                      const picked = kidsSessions.filter((s) => s.day === d && v.sessions.includes(s.id)).length;
+                    {pickDays.map((d) => {
+                      const available = pickList.some((s) => s.day === d && s.status !== "full");
+                      const picked = pickList.filter((s) => s.day === d && v.sessions.includes(s.id)).length;
                       return (
                         <button
                           key={d}
@@ -520,7 +542,7 @@ export function EnrolmentForm({
                   </div>
                   {!day && <p className="mt-3 text-sm text-zinc-400">Choose a day to see its sessions.</p>}
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {kidsSessions.filter((s) => s.day === day && s.status !== "full").map((s) => {
+                    {pickList.filter((s) => s.day === day && s.status !== "full").map((s) => {
                       const checked = v.sessions.includes(s.id);
                       const full = s.status === "full";
                       return (
@@ -557,7 +579,7 @@ export function EnrolmentForm({
                     <div className="mt-4">
                       <p className="text-xs uppercase tracking-widest text-zinc-500">Selected ({v.sessions.length})</p>
                       <ul className="mt-2 flex flex-wrap gap-2">
-                        {kidsSessions
+                        {pickList
                           .filter((s) => v.sessions.includes(s.id))
                           .map((s) => (
                             <li key={s.id} className="inline-flex items-center gap-1 rounded-full border border-brand/50 bg-brand/10 py-1 pl-3 pr-1 text-sm text-white">
@@ -571,6 +593,33 @@ export function EnrolmentForm({
                     </div>
                   )}
                   {errors.sessions && <p className="mt-2 text-sm text-red-300">{errors.sessions}</p>}
+                  {v.program === "trial" && trialSession && (
+                    <div className="mt-5">
+                      <p className="font-medium text-white">
+                        Trial date <span className="text-brand-300">*</span>
+                      </p>
+                      <p className="mt-1 text-sm text-zinc-400">Choose which {trialSession.day} you&apos;d like to come.</p>
+                      {trialOptions.length ? (
+                        <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Trial date">
+                          {trialOptions.map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              role="radio"
+                              aria-checked={v.trialDate === d}
+                              onClick={() => set("trialDate", d)}
+                              className={`rounded-full border px-4 py-2 text-sm transition-colors ${v.trialDate === d ? "border-brand bg-brand text-white" : "border-line text-zinc-300 hover:border-white/40"}`}
+                            >
+                              {formatDate(d, true)}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-3 text-sm text-amber-300">There are no more {trialSession.day} sessions this term. Please choose another day or term.</p>
+                      )}
+                      {errors.trialDate && <p className="mt-2 text-sm text-red-300">{errors.trialDate}</p>}
+                    </div>
+                  )}
                 </fieldset>
               )}
 
@@ -917,7 +966,7 @@ export function EnrolmentForm({
                 {sessions.length ? (
                   <ul className="space-y-0.5">
                     {sessions.map((s) => (
-                      <li key={s}>{sessionLabel(s).split(" | ")[0].replace("Holiday camp ", "")}</li>
+                      <li key={s}>{v.program === "trial" && trialSession ? `${formatDate(v.trialDate)}, ${trialSession.time} · ${trialSession.name}` : sessionLabel(s).split(" | ")[0].replace("Holiday camp ", "")}</li>
                     ))}
                   </ul>
                 ) : (

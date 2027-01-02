@@ -9,6 +9,8 @@ import {
   priceFor,
   uploadLimits,
   terms,
+  formatDate,
+  splitSession,
   type PaymentMethodId,
   type OneOffPrices,
   type ProgramId,
@@ -30,6 +32,8 @@ export type EnrolmentInput = {
   program: ProgramId | "";
   planId: string;
   sessions: string[];
+  /** Trial lessons: the date chosen (YYYY-MM-DD). */
+  trialDate: string;
   invitedByCoach: "yes" | "no" | "";
   children: ChildInput[];
   heardFrom: string;
@@ -46,6 +50,7 @@ export const emptyEnrolment: EnrolmentInput = {
   program: "",
   planId: "",
   sessions: [],
+  trialDate: "",
   invitedByCoach: "",
   children: [],
   heardFrom: "",
@@ -102,8 +107,9 @@ export function validateStep(step: number, v: EnrolmentInput): Errors {
       }
     }
     if (v.program === "trial") {
-      if (v.sessions.length !== 1 || !kidsSessions.some((s) => s.id === v.sessions[0] && s.status !== "full"))
-        e.sessions = "Choose one session for the trial lesson.";
+      // The class and date are checked against the open term's real classes when the form is submitted.
+      if (v.sessions.length !== 1 || !v.sessions[0]) e.sessions = "Choose one class for the trial lesson.";
+      else if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trialDate)) e.trialDate = "Choose the date of your trial lesson.";
     }
     if (v.program === "advanced" && !v.invitedByCoach) e.invitedByCoach = "Let us know whether a coach has invited you.";
   }
@@ -134,7 +140,6 @@ export function validateStep(step: number, v: EnrolmentInput): Errors {
     if (!method) e.paymentMethod = "Choose a payment method.";
     if (method?.needsVoucher && !v.voucher.trim()) e.voucher = "Enter your PlayOn voucher number.";
     if (method?.needsReceipt !== false && !v.files.length) e.files = "Upload your payment receipt or PlayOn voucher.";
-    if (method?.id === "card" && v.program === "trial") e.paymentMethod = "Card payment isn't available for trial lessons yet. Choose another method.";
     if (v.files.length > uploadLimits.maxFiles) e.files = `Upload up to ${uploadLimits.maxFiles} files.`;
     if (!v.agree) e.agree = "Please read and accept the important notes.";
   }
@@ -146,9 +151,9 @@ export function validateAll(v: EnrolmentInput): Errors {
 }
 
 /** Plan and sessions forced to match the program. */
-export function normaliseSelection(v: Pick<EnrolmentInput, "program" | "planId" | "sessions">) {
+export function normaliseSelection(v: Pick<EnrolmentInput, "program" | "planId" | "sessions"> & { trialDate?: string }) {
   const planId = v.program === "advanced" ? "advanced-squad" : v.program === "trial" || v.program === "camp" ? null : v.planId;
-  const sessions = v.program === "advanced" ? [advancedSession.id] : v.sessions;
+  const sessions = v.program === "advanced" ? [advancedSession.id] : v.program === "trial" && v.trialDate ? v.sessions.slice(0, 1).map((id) => `${id}@${v.trialDate}`) : v.sessions;
   return { planId, sessions };
 }
 
@@ -170,7 +175,12 @@ export function priceChildren(program: ProgramId | "", planId: string | null, co
 }
 
 /** Human-readable session labels. */
-export function sessionLabel(id: string) {
+export function sessionLabel(value: string) {
+  const { id, date } = splitSession(value);
+  if (date) {
+    const s = kidsSessions.find((k) => k.id === id);
+    return s ? `${formatDate(date)}, ${s.time} | ${s.level}` : formatDate(date);
+  }
   if (id === advancedSession.id) return `${advancedSession.day} ${advancedSession.time} | ${advancedSession.level}`;
   const s = kidsSessions.find((k) => k.id === id);
   if (s) return `${s.day} ${s.time} | ${s.level}`;
