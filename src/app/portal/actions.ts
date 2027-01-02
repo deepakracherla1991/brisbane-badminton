@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/portal/auth";
+import { isSmsVerifyConfigured } from "@/lib/sms-verify";
 import { getOrigin } from "@/lib/portal/origin";
 import { sendPromotedEmails } from "@/lib/email";
 import { playerOptions } from "@/content/enrolment";
@@ -18,12 +19,14 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
   const profile = await requireUser("/portal/account");
   const fullName = str(fd, "full_name").slice(0, 120);
   if (!fullName) return { error: "Please enter your name." };
+  // With SMS codes set up, the mobile only changes through the code check (Change mobile number).
+  const smsCodes = isSmsVerifyConfigured && profile.role !== "admin";
   const phone = str(fd, "phone").slice(0, 30);
-  if (!/^\+?[\d\s()-]+$/.test(phone) || (phone.match(/\d/g)?.length ?? 0) < 8) return { error: "Please enter a valid mobile number." };
+  if (!smsCodes && (!/^\+?[\d\s()-]+$/.test(phone) || (phone.match(/\d/g)?.length ?? 0) < 8)) return { error: "Please enter a valid mobile number." };
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ full_name: fullName, phone })
+    .update(smsCodes ? { full_name: fullName } : { full_name: fullName, phone })
     .eq("id", profile.id);
   if (error) return { error: "Couldn't save your details. Please try again." };
   refresh();

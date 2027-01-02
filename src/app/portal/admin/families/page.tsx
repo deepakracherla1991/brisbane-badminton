@@ -11,14 +11,14 @@ import { playerOptions } from "@/content/enrolment";
 
 export const metadata: Metadata = { title: "Families" };
 
-type Parent = Pick<Profile, "id" | "full_name" | "email" | "phone" | "role"> & { students: Student[]; bookings: { id: string }[] };
+type Parent = Pick<Profile, "id" | "full_name" | "email" | "phone" | "role" | "phone_verified_at"> & { students: Student[]; bookings: { id: string }[] };
 
 export default async function FamiliesPage({ searchParams }: { searchParams: Promise<{ q?: string; all?: string }> }) {
   const me = await requireAdmin();
   const { q = "", all } = await searchParams;
   const supabase = await createClient();
   const [{ data: parents }, { data: invites }, { data: notes }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, phone, role, students(*), bookings(id)").order("full_name").limit(1000).returns<Parent[]>(),
+    supabase.from("profiles").select("*, students(*), bookings(id)").order("full_name").limit(1000).returns<Parent[]>(),
     supabase.from("squad_invites").select("student_id").returns<{ student_id: string }[]>(),
     supabase.from("student_notes").select("id, student_id, body, created_at, profiles(full_name)").order("created_at", { ascending: false }).limit(2000).returns<{ id: string; student_id: string; body: string; created_at: string; profiles: { full_name: string } | null }[]>(),
   ]);
@@ -66,7 +66,9 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                   {p.role === "admin" && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-normal text-brand-300">Admin</span>}
                 </p>
                 <p className="text-sm text-zinc-400">
-                  {p.email} · {p.phone ?? "no mobile"} · {p.bookings.length} booking{p.bookings.length === 1 ? "" : "s"}
+                  {p.email} · {p.phone ?? "no mobile"}
+                  {p.phone && p.phone_verified_at && <span className="text-emerald-300" title="Mobile verified by SMS code"> ✓ verified</span>}
+                  {p.phone && p.phone_verified_at === null && <span className="text-zinc-500"> (not verified)</span>} · {p.bookings.length} booking{p.bookings.length === 1 ? "" : "s"}
                 </p>
               </div>
               <details className="group w-full sm:w-auto">

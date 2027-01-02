@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CalendarDays, CreditCard, GraduationCap, Phone, UserPlus, Users } from "lucide-react";
 import { ActionForm, SubmitButton, inputClass, labelClass } from "@/components/portal/forms";
+import { PhoneVerify } from "@/components/portal/PhoneVerify";
+import { isSmsVerifyConfigured, needsPhoneVerification } from "@/lib/sms-verify";
 import { savePhone } from "./actions";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
@@ -112,7 +114,8 @@ export default async function PortalHome() {
   if (!profile) return <Landing />;
   if (profile.role === "admin") redirect(ADMIN_HOME);
   // A mobile number is required before anything else in the portal.
-  if (!profile.phone) return <MobileGate name={profile.full_name.split(" ")[0] || "there"} />;
+  if (!profile.phone || needsPhoneVerification(profile))
+    return <MobileGate name={profile.full_name.split(" ")[0] || "there"} phone={profile.phone ?? ""} verify={isSmsVerifyConfigured} />;
 
   const supabase = await createClient();
   const [{ data: students }, { data: rows }, { data: forms }, { data: bookings }] = await Promise.all([
@@ -289,8 +292,8 @@ export default async function PortalHome() {
   );
 }
 
-/** Shown instead of the dashboard until the parent saves a mobile number. */
-function MobileGate({ name }: { name: string }) {
+/** Shown instead of the dashboard until the parent saves (and, once SMS codes are set up, verifies) a mobile number. */
+function MobileGate({ name, phone, verify }: { name: string; phone: string; verify: boolean }) {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <div>
@@ -299,18 +302,26 @@ function MobileGate({ name }: { name: string }) {
       </div>
       <div className="card border-brand/40 p-6 sm:p-8">
         <h2 className="flex items-center gap-2 text-2xl font-bold">
-          <Phone className="h-6 w-6 text-brand-300" aria-hidden="true" /> Add your mobile number
+          <Phone className="h-6 w-6 text-brand-300" aria-hidden="true" /> {verify ? "Verify your mobile number" : "Add your mobile number"}
         </h2>
-        <p className="mt-2 text-zinc-400">We need a contact number before you can continue, so our coaches can reach you.</p>
-        <ActionForm action={savePhone} className="mt-5">
-          <label className={labelClass}>
-            Mobile number <span className="text-brand-300">*</span>
-            <input name="phone" type="tel" required maxLength={30} autoComplete="tel" placeholder="04xx xxx xxx" className={inputClass} />
-          </label>
-          <div className="mt-4">
-            <SubmitButton pendingText="Saving…">Save and continue</SubmitButton>
-          </div>
-        </ActionForm>
+        <p className="mt-2 text-zinc-400">
+          {verify
+            ? "Please confirm your mobile before you continue, so our coaches can reach you about your bookings."
+            : "We need a contact number before you can continue, so our coaches can reach you."}
+        </p>
+        {verify ? (
+          <PhoneVerify initialPhone={phone} />
+        ) : (
+          <ActionForm action={savePhone} className="mt-5">
+            <label className={labelClass}>
+              Mobile number <span className="text-brand-300">*</span>
+              <input name="phone" type="tel" required maxLength={30} autoComplete="tel" placeholder="04xx xxx xxx" className={inputClass} />
+            </label>
+            <div className="mt-4">
+              <SubmitButton pendingText="Saving…">Save and continue</SubmitButton>
+            </div>
+          </ActionForm>
+        )}
       </div>
     </div>
   );

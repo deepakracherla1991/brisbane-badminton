@@ -11,6 +11,8 @@ export type Profile = {
   created_at: string;
   emergency_contact?: string | null;
   suburb?: string | null;
+  /** Migration 0027: when the mobile was confirmed by SMS code. */
+  phone_verified_at?: string | null;
 };
 
 export type Student = {
