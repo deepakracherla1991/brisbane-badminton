@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { needsPhoneVerification } from "@/lib/sms-verify";
 import type { Profile } from "./types";
 
 /** The signed-in user's profile, or null. Cached per request. */
@@ -38,6 +39,6 @@ export const ADMIN_HOME = "/portal/admin/today";
 export async function requireParent(nextPath = "/portal") {
   const profile = await requireUser(nextPath);
   if (profile.role === "admin") redirect(ADMIN_HOME);
-  if (!profile.phone) redirect("/portal");
+  if (!profile.phone || needsPhoneVerification(profile)) redirect("/portal");
   return profile;
 }
